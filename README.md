@@ -1,10 +1,17 @@
 # 闪传 FlashDrop
 
-> 局域网零安装文件互传工具 —— 手机扫个码，就能把照片、视频、课件原图原样甩到电脑上；不经过任何云端服务器，不压缩、不限速、不登录。
+> 局域网零安装文件互传工具 —— 手机扫个码，就能把照片、视频、课件原图原样甩到电脑上；不经过任何云端服务器，不压缩、默认不限速、不登录。
 
 一个用 **Electron + React + TypeScript** 实现的 Windows 桌面应用。解决的真实痛点是：手机和电脑之间传文件，现在只能靠微信/QQ 中转——压图、限速、7 天后过期，传一个 500MB 的视频还要先上传到腾讯的服务器再下载回来。
 
 **v1.1 起加入了设备绑定体系**：扫码只是「打开网页」，真正能传文件的前提是电脑上点过一次「允许接入」。没有绑定的手机（包括同一 WiFi 下的陌生设备）连文件列表都读不到。
+
+**直接下载安装**（Windows 10 x64，无需 Node 环境）：
+
+| 版本 | 安装包 | 说明 |
+|---|---|---|
+| **v1.1.0** | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) · 117 MB | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
+| v1.0.0 | [FlashDrop-Setup-1.0.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.0.0/FlashDrop-Setup-1.0.0.exe) | 首个可用版本，无绑定鉴权，仅供对比 |
 
 ---
 

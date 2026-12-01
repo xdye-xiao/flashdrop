@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.1.0** | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) · 117 MB | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
+| **v1.2.0** | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) · 117 MB | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
+| v1.1.0 | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
 | v1.0.0 | [FlashDrop-Setup-1.0.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.0.0/FlashDrop-Setup-1.0.0.exe) | 首个可用版本，无绑定鉴权，仅供对比 |
 
 ---
@@ -59,6 +60,23 @@
 - 兼容两代目录结构：微信 4.x 的 `xwechat_files\<wxid>\msg\file\YYYY-MM`、3.x 的 `WeChat Files\<wxid>\FileStorage\File\YYYY-MM`；探测不到时可手动指定
 - 按 7 / 30 / 90 天筛，支持全选、多选、双击在资源管理器里定位
 - 为什么值得单开一页：微信手机端单文件 100 MB 封顶、图片默认压缩，这里拿到的是**磁盘上的原始字节**，直接走局域网
+
+### 文件夹整目录传输
+- 点「＋ 文件夹」或直接把文件夹拖进窗口/设备卡片，递归展开后逐个传
+- 接收端**保留目录结构**：`课设/src/main.c` 落到 `接收目录/课设/src/main.c`，不会给摊平成一堆文件
+- 相对路径做了清洗（去掉盘符、`..`、绝对路径），接收端无法写到接收目录之外
+- 单次上限 2000 个文件，防止误选整个盘符
+
+### 秒传（采样指纹去重）
+- 手机上传前先算一个「大小 + 头 256KB + 尾 256KB」的 SHA-256 指纹，问电脑 `GET /api/exists`
+- 命中就一个字节都不传，手机端显示「电脑上已有（秒传）」
+- 命中同时把文件登记进分享区，其他手机照样能看到
+- 为什么不整文件哈希：浏览器里没有流式哈希，几百兆全读进内存会把页面打爆，采样足够用（还要求同名同大小）
+
+### 手机 ↔ 手机（经电脑中转）
+- 手机上传的文件接收完会自动进分享区，其他已绑定手机的「可下载的文件」里立刻出现
+- 等于把电脑当成了一个局域网中转站：A 手机 → 电脑 → B 手机，全程不出内网
+- 权限沿用设备级开关（某台手机关掉下载，就取不到）
 
 ### 传输统计
 - 历史记录落盘（`history.json`），重启后仍在

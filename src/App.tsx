@@ -60,8 +60,8 @@ export default function App() {
     }
   }
 
-  const pickAndSend = async (peer?: Peer, preset?: string[]) => {
-    const paths = preset ?? (await api.pickFiles())
+  const pickAndSend = async (peer?: Peer, preset?: string[], folder = false) => {
+    const paths = preset ?? (folder ? await api.pickFolder() : await api.pickFiles())
     if (!paths.length) return
     if (peer) return sendTo(peer, paths)
 
@@ -168,7 +168,7 @@ export default function App() {
             <span>设置</span>
           </button>
           <div className="rail-foot">
-            v1.1.0
+            v1.2.0
             <br />
             本机直连
           </div>
@@ -181,6 +181,7 @@ export default function App() {
               dragging={dragging}
               onOpenQr={() => setQrOpen(true)}
               onPickFiles={pickAndSend}
+              onPickFolder={(peer) => pickAndSend(peer, undefined, true)}
               onSendTo={sendTo}
               onShareToPhone={shareToPhone}
             />

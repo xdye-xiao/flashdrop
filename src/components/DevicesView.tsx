@@ -6,12 +6,13 @@ interface Props {
   state: AppState
   onOpenQr: () => void
   onPickFiles: (peer?: Peer, presetPaths?: string[]) => void
+  onPickFolder: (peer?: Peer) => void
   onSendTo: (peer: Peer, paths: string[]) => void
   onShareToPhone: () => void
   dragging: boolean
 }
 
-export function DevicesView({ state, onOpenQr, onPickFiles, onSendTo, onShareToPhone, dragging }: Props) {
+export function DevicesView({ state, onOpenQr, onPickFiles, onPickFolder, onSendTo, onShareToPhone, dragging }: Props) {
   const [hoverPeer, setHoverPeer] = useState<string | null>(null)
 
   const handleDrop = (event: React.DragEvent, peer: Peer) => {
@@ -30,9 +31,14 @@ export function DevicesView({ state, onOpenQr, onPickFiles, onSendTo, onShareToP
           <h1 className="page-title">附近设备</h1>
           <p className="page-sub">同一 Wi-Fi 下的电脑会自动出现，把文件拖到卡片上即可发送</p>
         </div>
-        <button className="mini-btn" onClick={() => onPickFiles()}>
-          ＋ 选择文件发送
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="mini-btn" onClick={() => onPickFolder()}>
+            ＋ 文件夹
+          </button>
+          <button className="mini-btn" onClick={() => onPickFiles()}>
+            ＋ 选择文件发送
+          </button>
+        </div>
       </div>
 
       <div className="self-card">
@@ -143,7 +149,7 @@ export function DevicesView({ state, onOpenQr, onPickFiles, onSendTo, onShareToP
       >
         <div className="dz-icon">{dragging ? <IconBolt size={22} /> : <IconPlus size={22} />}</div>
         <div className="dz-text">{dragging ? '松手就开始传输' : '把文件拖到这里'}</div>
-        <div className="dz-hint">支持多选；拖到设备卡片上可直接发给指定电脑</div>
+        <div className="dz-hint">支持多选和文件夹（会保留目录结构）；拖到设备卡片上可直接发给指定电脑</div>
       </div>
 
       <div className="section-row" style={{ marginTop: 22 }}>

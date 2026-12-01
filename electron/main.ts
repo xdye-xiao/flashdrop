@@ -404,6 +404,9 @@ async function startServices() {
       transfers.fail(id, message)
       pushState()
     },
+    shareUpload: (filePath) => {
+      if (addShares([filePath]) > 0) pushState()
+    },
     writeClipboard: (text) => {
       clipboard.writeText(text)
       toast('手机发来的文字已复制到剪贴板')
@@ -512,6 +515,15 @@ function setupTray() {
 function setupIpc() {
   ipcMain.handle('state:get', () => snapshot())
   ipcMain.handle('qr:get', () => qrDataUrl)
+
+  ipcMain.handle('files:pickFolder', async () => {
+    if (!win) return []
+    const result = await dialog.showOpenDialog(win, {
+      title: '选择要发送的文件夹',
+      properties: ['openDirectory'],
+    })
+    return result.canceled ? [] : result.filePaths
+  })
 
   ipcMain.handle('files:pick', async () => {
     if (!win) return []

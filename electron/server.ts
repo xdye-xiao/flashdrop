@@ -3,6 +3,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { newId } from './transfer'
 import { mobilePage } from './mobile-page'
+import { fingerprintOfFile } from './fingerprint'
 import type { IncomingRequest, PairedDevice, Platform, Settings } from '../src/shared/types'
 
 export interface SharedFile {
@@ -34,6 +35,8 @@ export interface ServerHooks {
   touchDevice(token: string, ip: string): void
   /** 手机端主动解绑 */
   unpair(token: string): void
+  /** 手机上传完成后把文件放进分享区，其他手机就能看到并下载（手机 ↔ 手机经电脑中转） */
+  shareUpload?(filePath: string): void
   /** 手机从电脑下载共享文件时的进度回调，用于统计与传输列表 */
   beginSharedDownload(info: { id: string; fileName: string; size: number }): void
   progressSharedDownload(id: string, bytes: number): void
@@ -199,6 +202,19 @@ export class LanServer {
       return this.handlePut(req, res, url, true)
     }
 
+    if (method === 'GET' && pathname === '/api/exists') {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      const rel = sanitizeRelative(decodeURIComponent(url.searchParams.get('name') || ''))
+      const size = Number(url.searchParams.get('size')) || 0
+      const sig = String(url.searchParams.get('sig') || '')
+      const hit = this.findExisting(rel, size, sig)
+      // 命中秒传说明这份文件本来就该进分享区（手机想把它送到这台电脑），
+      // 顺手登记一下，其他手机才能看到并下载
+      if (hit) this.hooks.shareUpload?.(hit)
+      return this.sendJson(res, 200, { ok: true, exists: Boolean(hit), path: hit || '' })
+    }
+
     if (method === 'GET' && pathname === '/api/outbox') {
       const device = this.auth(req, res, url)
       if (!device) return
@@ -304,7 +320,7 @@ export class LanServer {
     fs.mkdirSync(dir, { recursive: true })
     const session: Session = { dir, peerName: request.fromName, files: new Map() }
     for (const entry of entries) {
-      const target = uniquePath(dir, entry.name)
+      const target = relTarget(dir, entry.name)
       session.files.set(entry.name, { path: target, size: entry.size, received: 0 })
     }
     this.sessions.set(request.id, session)
@@ -322,7 +338,9 @@ export class LanServer {
     fromMobile: boolean,
   ) {
     const rawName = url.searchParams.get('name') || 'unnamed'
-    const name = decodeURIComponent(rawName).split(/[\\/]/).pop() || 'unnamed'
+    // 取相对路径（目录传输时带 /），只做显示与落盘用，真正落点由下面的 relTarget 决定
+    const relPath = sanitizeRelative(decodeURIComponent(rawName))
+    const name = relPath.split(/[\\/]/).pop() || 'unnamed'
     const offset = Math.max(0, Number(url.searchParams.get('offset')) || 0)
 
     let tid = url.searchParams.get('tid') || ''
@@ -334,16 +352,16 @@ export class LanServer {
       const dir = this.hooks.settings().downloadDir
       fs.mkdirSync(dir, { recursive: true })
       tid = newId()
-      const target = uniquePath(dir, name)
+      const target = relTarget(dir, relPath)
       const size = Math.max(0, Number(req.headers['content-length']) || 0)
-      session = { dir, peerName: '手机', files: new Map([[name, { path: target, size, received: offset }]]) }
+      session = { dir, peerName: '手机', files: new Map([[relPath, { path: target, size, received: offset }]]) }
       this.sessions.set(tid, session)
       fileId = newId()
       this.hooks.beginReceive({ id: fileId, fileName: name, size, peerName: '手机' })
       setTimeout(() => this.sessions.delete(tid), 30 * 60 * 1000)
     } else {
       if (!session) return this.sendJson(res, 404, { ok: false, error: '会话已失效' })
-      const known = session.files.get(name)
+      const known = session.files.get(relPath)
       if (!known) return this.sendJson(res, 400, { ok: false, error: '文件名不匹配' })
       // 接收端记录条目的 id 与会话里的文件名一一对应
       fileId = `${tid}::${name}`
@@ -358,7 +376,7 @@ export class LanServer {
     }
 
     if (!session) return this.sendJson(res, 404, { ok: false, error: '会话已失效' })
-    const target = session.files.get(name)
+    const target = session.files.get(relPath)
     if (!target) return this.sendJson(res, 400, { ok: false, error: '文件名不匹配' })
     const partPath = `${target.path}.part`
     const append = offset > 0 && fs.existsSync(partPath)
@@ -382,6 +400,7 @@ export class LanServer {
         try {
           fs.renameSync(partPath, target.path)
           this.hooks.endReceive(fileId, target.path)
+          if (fromMobile) this.hooks.shareUpload?.(target.path)
           this.sendJson(res, 200, { ok: true, path: target.path })
         } catch (err) {
           this.hooks.failReceive(fileId, '保存文件失败')
@@ -415,6 +434,31 @@ export class LanServer {
       this.hooks.failReceive(fileId, '写入磁盘失败')
       if (!res.headersSent) this.sendJson(res, 500, { ok: false, error: 'disk' })
     })
+  }
+
+  /** 秒传：接收目录里已经有同名同大小且采样指纹一致的文件，就认为已经收到过 */
+  private findExisting(rel: string, size: number, sig: string): string | null {
+    if (!rel || !size || !sig) return null
+    const dir = this.hooks.settings().downloadDir
+    const parts = rel.split('/')
+    const fileName = parts.pop() as string
+    const baseDir = parts.length ? path.join(dir, ...parts.slice(0, 12)) : dir
+    const candidates = [path.join(baseDir, fileName), path.join(dir, fileName)]
+    // 接收端遇到重名会存成 name (1).ext，这里顺手把同名前缀的几个也试一下
+    const ext = path.extname(fileName)
+    const stem = path.basename(fileName, ext)
+    for (let i = 1; i <= 5; i++) candidates.push(path.join(baseDir, `${stem} (${i})${ext}`))
+
+    for (const candidate of candidates) {
+      try {
+        const stat = fs.statSync(candidate)
+        if (!stat.isFile() || stat.size !== size) continue
+        if (fingerprintOfFile(candidate) === sig) return candidate
+      } catch {
+        /* 不存在就下一个 */
+      }
+    }
+    return null
   }
 
   private serveShared(res: http.ServerResponse, req: http.IncomingMessage, id: string) {
@@ -503,6 +547,32 @@ export class LanServer {
     }
     return this.sendJson(res, 404, { ok: false, error: '没有图标' })
   }
+}
+
+/** 去掉绝对路径与 .. 段，只保留安全的相对路径 */
+export function sanitizeRelative(raw: string): string {
+  const parts = raw
+    .replace(/^[a-zA-Z]:/, '')
+    .split(/[\\/]+/)
+    .filter((part) => part && part !== '.' && part !== '..')
+  return parts.join('/') || 'unnamed'
+}
+
+/**
+ * 把相对路径落到接收目录下：逐级建目录，末级重名自动加序号。
+ * 这样传一个文件夹过来，对面看到的就是同样的目录结构，而不是一堆平铺的文件。
+ */
+export function relTarget(dir: string, rawRelative: string): string {
+  const rel = sanitizeRelative(rawRelative)
+  const parts = rel.split('/')
+  const fileName = parts.pop() as string
+  const targetDir = parts.length ? path.join(dir, ...parts.slice(0, 12)) : dir
+  try {
+    fs.mkdirSync(targetDir, { recursive: true })
+  } catch {
+    return uniquePath(dir, fileName)
+  }
+  return uniquePath(targetDir, fileName)
 }
 
 /** 同名文件自动加 (1)(2)，绝不覆盖用户已有文件 */

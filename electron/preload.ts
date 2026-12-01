@@ -11,6 +11,7 @@ const api = {
   getQr: (): Promise<string> => ipcRenderer.invoke('qr:get'),
 
   pickFiles: (): Promise<string[]> => ipcRenderer.invoke('files:pick'),
+  pickFolder: (): Promise<string[]> => ipcRenderer.invoke('files:pickFolder'),
   sendFiles: (peer: Peer, paths: string[]): Promise<void> =>
     ipcRenderer.invoke('send:files', peer, paths),
 

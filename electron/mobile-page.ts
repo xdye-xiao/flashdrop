@@ -188,8 +188,8 @@ export function mobilePage(): string {
     </div>
 
     <div class="card">
-      <h2><span class="dot"></span>电脑发来的文件</h2>
-      <div id="outbox"><div class="empty">电脑上点「发送到手机」后会出现这里</div></div>
+      <h2><span class="dot"></span>可下载的文件</h2>
+      <div id="outbox"><div class="empty">电脑分享的文件、其他手机传上来的文件都会出现在这里</div></div>
     </div>
 
     <div class="card">
@@ -405,40 +405,129 @@ export function mobilePage(): string {
 
     var pct = row.querySelector('.pct');
     var fill = bar.querySelector('i');
-    var xhr = new XMLHttpRequest();
-    xhr.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
-    xhr.setRequestHeader('content-type', 'application/octet-stream');
-    if (token) xhr.setRequestHeader('x-pair-token', token);
-    xhr.upload.onprogress = function (e) {
-      if (!e.lengthComputable) return;
-      var p = Math.round(e.loaded / e.total * 100);
-      pct.textContent = p + '%';
-      fill.style.width = p + '%';
-    };
-    xhr.onload = function () {
-      if (xhr.status === 200) {
-        pct.textContent = '已送达';
-        pct.style.color = '#12a150';
-        fill.style.width = '100%';
-        toast(file.name + ' 已传到电脑');
-      } else if (xhr.status === 401) {
-        pct.textContent = '已解绑';
-        pct.style.color = '#e5484d';
-        showPair('电脑端已经解除了绑定，请重新配对');
-      } else {
-        var msg = '传输失败';
-        try { msg = (JSON.parse(xhr.responseText) || {}).error || msg; } catch (e) {}
+
+    function sendIt() {
+      var xhr = new XMLHttpRequest();
+      xhr.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
+      xhr.setRequestHeader('content-type', 'application/octet-stream');
+      if (token) xhr.setRequestHeader('x-pair-token', token);
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var p = Math.round(e.loaded / e.total * 100);
+        pct.textContent = p + '%';
+        fill.style.width = p + '%';
+      };
+      xhr.onload = function () {
+        if (xhr.status === 200) {
+          pct.textContent = '已送达';
+          pct.style.color = '#12a150';
+          fill.style.width = '100%';
+          toast(file.name + ' 已传到电脑');
+        } else if (xhr.status === 401) {
+          pct.textContent = '已解绑';
+          pct.style.color = '#e5484d';
+          showPair('电脑端已经解除了绑定，请重新配对');
+        } else {
+          var msg = '传输失败';
+          try { msg = (JSON.parse(xhr.responseText) || {}).error || msg; } catch (e) {}
+          pct.textContent = '失败';
+          pct.style.color = '#e5484d';
+          toast(msg);
+        }
+      };
+      xhr.onerror = function () {
         pct.textContent = '失败';
         pct.style.color = '#e5484d';
-        toast(msg);
+        toast('连接中断');
+      };
+      xhr.send(file);
+    }
+
+    // 秒传：先算采样指纹问电脑要一份，命中就一个字节都不用传
+    fileFingerprint(file).then(function (sig) {
+      return api('/api/exists?name=' + encodeURIComponent(file.name) + '&size=' + file.size + '&sig=' + sig)
+        .then(function (r) { return r.json(); });
+    }).then(function (info) {
+      if (info && info.exists) {
+        pct.textContent = '电脑上已有（秒传）';
+        pct.style.color = '#12a150';
+        fill.style.width = '100%';
+        toast(file.name + ' 电脑上已经有了，秒传完成');
+        return;
       }
-    };
-    xhr.onerror = function () {
-      pct.textContent = '失败';
-      pct.style.color = '#e5484d';
-      toast('连接中断');
-    };
-    xhr.send(file);
+      sendIt();
+    }).catch(function () {
+      sendIt();
+    });
+  }
+
+  /* ---- 极简 SHA-256：局域网走的是 http，不是安全上下文，crypto.subtle 用不了 ---- */
+  var SHA_K = [
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+  ];
+
+  function sha256Hex(bytes) {
+    function ror(x, n) { return (x >>> n) | (x << (32 - n)); }
+    var len = bytes.length;
+    var padded = new Uint8Array((((len + 9) >> 6) + 1) << 6);
+    padded.set(bytes);
+    padded[len] = 0x80;
+    var bits = len * 8;
+    var view = new DataView(padded.buffer);
+    view.setUint32(padded.length - 4, bits >>> 0);
+    view.setUint32(padded.length - 8, Math.floor(bits / 4294967296));
+
+    var h = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+    var w = new Array(64);
+    for (var off = 0; off < padded.length; off += 64) {
+      for (var i = 0; i < 16; i++) w[i] = view.getUint32(off + i * 4);
+      for (i = 16; i < 64; i++) {
+        var s0 = ror(w[i - 15], 7) ^ ror(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = ror(w[i - 2], 17) ^ ror(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = h[0], b = h[1], c = h[2], d = h[3], e = h[4], f = h[5], g = h[6], hh = h[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = ror(e, 6) ^ ror(e, 11) ^ ror(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (hh + S1 + ch + SHA_K[i] + w[i]) >>> 0;
+        var S0 = ror(a, 2) ^ ror(a, 13) ^ ror(a, 22);
+        var mj = (a & b) ^ (a & c) ^ (b & c);
+        var t2 = (S0 + mj) >>> 0;
+        hh = g; g = f; f = e; e = (d + t1) >>> 0;
+        d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      h[0] = (h[0] + a) >>> 0; h[1] = (h[1] + b) >>> 0; h[2] = (h[2] + c) >>> 0; h[3] = (h[3] + d) >>> 0;
+      h[4] = (h[4] + e) >>> 0; h[5] = (h[5] + f) >>> 0; h[6] = (h[6] + g) >>> 0; h[7] = (h[7] + hh) >>> 0;
+    }
+    return h.map(function (x) { return ('00000000' + x.toString(16)).slice(-8); }).join('');
+  }
+
+  /** 与电脑端 fingerprint.ts 一致的采样指纹：大小 + 头 256KB + 尾 256KB */
+  function fileFingerprint(file) {
+    var SAMPLE = 262144;
+    var headEnd = Math.min(SAMPLE, file.size);
+    var tailStart = Math.max(0, file.size - SAMPLE);
+    return Promise.all([
+      file.slice(0, headEnd).arrayBuffer(),
+      file.slice(tailStart, file.size).arrayBuffer()
+    ]).then(function (parts) {
+      var head = new Uint8Array(parts[0]);
+      var tail = new Uint8Array(parts[1]);
+      var buf = new Uint8Array(8 + head.length + tail.length);
+      var n = file.size;
+      for (var i = 0; i < 8; i++) { buf[i] = n % 256; n = Math.floor(n / 256); }
+      buf.set(head, 8);
+      buf.set(tail, 8 + head.length);
+      return sha256Hex(buf);
+    });
   }
 
   function loadOutbox() {

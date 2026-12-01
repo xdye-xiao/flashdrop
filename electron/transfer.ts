@@ -213,7 +213,56 @@ function getJson(target: SendTarget, urlPath: string, timeout = 5000): Promise<a
 }
 
 /**
- * 发送一组文件：先整体发一次 offer 让对方确认，然后逐个文件传。
+ * 把「用户选的东西」摊平成文件清单。
+ * 目录会递归展开，并把相对路径带上，对面就能还原出同样的目录结构。
+ * 上限 2000 个文件，避免有人误选整个 C 盘把界面卡死。
+ */
+const MAX_FOLDER_FILES = 2000
+
+function expandEntries(rawPaths: string[]): { path: string; name: string; size: number }[] {
+  const out: { path: string; name: string; size: number }[] = []
+
+  const walk = (dir: string, prefix: string, depth: number) => {
+    if (depth > 12 || out.length >= MAX_FOLDER_FILES) return
+    let entries: fs.Dirent[]
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (out.length >= MAX_FOLDER_FILES) return
+      if (entry.name.startsWith('.')) continue
+      const full = path.join(dir, entry.name)
+      const rel = prefix ? `${prefix}/${entry.name}` : entry.name
+      if (entry.isDirectory()) {
+        walk(full, rel, depth + 1)
+        continue
+      }
+      if (!entry.isFile()) continue
+      try {
+        const stat = fs.statSync(full)
+        if (stat.size >= 0) out.push({ path: full, name: rel, size: stat.size })
+      } catch {
+        /* 读不到的跳过 */
+      }
+    }
+  }
+
+  for (const raw of rawPaths) {
+    try {
+      const stat = fs.statSync(raw)
+      if (stat.isDirectory()) walk(raw, path.basename(raw), 0)
+      else if (stat.isFile()) out.push({ path: raw, name: path.basename(raw), size: stat.size })
+    } catch {
+      /* 不存在就跳过 */
+    }
+  }
+
+  return out
+}
+
+/** 发送一组文件：先整体发一次 offer 让对方确认，然后逐个文件传。
  * 对方拒绝或中途出错都会把对应记录标成失败，不影响已经发出去的文件。
  */
 export async function sendFiles(
@@ -222,17 +271,7 @@ export async function sendFiles(
   target: SendTarget,
   filePaths: string[],
 ): Promise<void> {
-  const entries = filePaths
-    .map((p) => {
-      try {
-        const stat = fs.statSync(p)
-        if (!stat.isFile()) return null
-        return { path: p, name: path.basename(p), size: stat.size }
-      } catch {
-        return null
-      }
-    })
-    .filter((x): x is { path: string; name: string; size: number } => !!x)
+  const entries = expandEntries(filePaths)
 
   if (entries.length === 0) return
 

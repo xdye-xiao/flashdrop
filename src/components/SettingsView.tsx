@@ -161,9 +161,9 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
       <div className="settings-card">
         <div className="field">
           <div className="field-main">
-            <div className="field-label">闪传 FlashDrop 1.0.0</div>
+            <div className="field-label">闪传 FlashDrop 1.1.0</div>
             <div className="field-hint">
-              Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传
+              Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传 ｜ 设备绑定
             </div>
           </div>
           <button className="mini-btn" onClick={() => onCopy(`http://${'127.0.0.1'}:${port}/`)}>

@@ -102,6 +102,8 @@ function snapshot(): AppState {
       name: f.name,
       size: f.size,
       createdAt: 0,
+      origin: f.origin,
+      from: f.from,
     })),
     paired: store?.pairedForUi() || [],
     stats: history?.stats(7) || emptyStats(),
@@ -142,7 +144,11 @@ function toast(text: string, kind: 'ok' | 'error' = 'ok') {
 }
 
 /** 把一堆磁盘路径塞进手机分享区，跳过读不到的（比如已经被删掉的文件） */
-function addShares(paths: string[]): number {
+function addShares(
+  paths: string[],
+  origin: 'desktop' | 'mobile' = 'desktop',
+  from?: { deviceId?: string; deviceName?: string },
+): number {
   let added = 0
   for (const target of paths) {
     try {
@@ -154,7 +160,15 @@ function addShares(paths: string[]): number {
       const already = [...shares.values()].find((item) => item.path === target)
       if (already) continue
       const id = newId()
-      shares.set(id, { id, path: target, name: path.basename(target), size: stat.size })
+      shares.set(id, {
+        id,
+        path: target,
+        name: path.basename(target),
+        size: stat.size,
+        origin,
+        from: from?.deviceName,
+        fromDeviceId: from?.deviceId,
+      })
       added += 1
     } catch {
       /* 跳过不可读的文件 */
@@ -379,7 +393,7 @@ async function startServices() {
     }),
     settings: () => store.settings,
     askIncoming,
-    beginReceive: ({ id, fileName, size, peerName }) => {
+    beginReceive: ({ id, fileName, size, peerName, source }) => {
       transfers.add({
         id,
         direction: 'receive',
@@ -390,7 +404,7 @@ async function startServices() {
         speed: 0,
         status: 'active',
         startedAt: Date.now(),
-        source: peerName === '手机' ? 'mobile' : 'peer',
+        source: source || (peerName === '手机' ? 'mobile' : 'peer'),
       })
     },
     progressReceive: (id, bytes) => transfers.progress(id, bytes),
@@ -404,8 +418,8 @@ async function startServices() {
       transfers.fail(id, message)
       pushState()
     },
-    shareUpload: (filePath) => {
-      if (addShares([filePath]) > 0) pushState()
+    shareUpload: (filePath, from) => {
+      if (addShares([filePath], 'mobile', from) > 0) pushState()
     },
     writeClipboard: (text) => {
       clipboard.writeText(text)

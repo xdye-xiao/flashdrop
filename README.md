@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.3.0** | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) · 117 MB | 电脑之间端到端加密（X25519 + AES-256-GCM） |
+| **v1.3.1** | [FlashDrop-Setup-1.3.1.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.1/FlashDrop-Setup-1.3.1.exe) · 117 MB | 修正手机上传被误显示成「电脑发到手机」 |
+| v1.3.0 | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) | 电脑之间端到端加密（X25519 + AES-256-GCM） |
 | v1.2.0 | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
 | v1.1.0 | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
 | v1.0.0 | [FlashDrop-Setup-1.0.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.0.0/FlashDrop-Setup-1.0.0.exe) | 首个可用版本，无绑定鉴权，仅供对比 |
@@ -75,7 +76,9 @@
 - 为什么不整文件哈希：浏览器里没有流式哈希，几百兆全读进内存会把页面打爆，采样足够用（还要求同名同大小）
 
 ### 手机 ↔ 手机（经电脑中转）
-- 手机上传的文件接收完会自动进分享区，其他已绑定手机的「可下载的文件」里立刻出现
+- 手机上传的文件接收完会自动进分享区，其他已绑定手机的「可下载的文件」里立刻出现，并标注「来自 某台手机」
+- 上传的**那台手机自己**不会在下载列表里看到刚传的文件——否则看起来像「电脑又把它发回来了」
+- 电脑端面板分成两块：「电脑发到手机的文件」只列电脑主动分享的，「手机传上来的文件」单列上传件并标出设备名
 - 等于把电脑当成了一个局域网中转站：A 手机 → 电脑 → B 手机，全程不出内网
 - 权限沿用设备级开关（某台手机关掉下载，就取不到）
 

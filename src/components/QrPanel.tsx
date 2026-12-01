@@ -38,6 +38,8 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, 
   }, [])
 
   const baseUrl = state.mobileUrl.split('?')[0]
+  const sentByDesktop = state.shares.filter((f) => f.origin !== 'mobile')
+  const sentByPhone = state.shares.filter((f) => f.origin === 'mobile')
 
   return (
     <div className="modal-mask" onClick={onClose}>
@@ -153,18 +155,46 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, 
             </div>
           )}
 
-          {/* ---------------- 已分享文件 ---------------- */}
-          {state.shares.length > 0 && (
+          {/* ---------------- 电脑发到手机的文件 ---------------- */}
+          {sentByDesktop.length > 0 && (
             <div style={{ marginTop: 16 }}>
               <div className="panel-head">
-                <span className="section-title">电脑发到手机的文件（{state.shares.length}）</span>
+                <span className="section-title">电脑发到手机的文件（{sentByDesktop.length}）</span>
                 <span className="panel-note">手机上点「下载」即可取走</span>
               </div>
               <div className="file-preview">
-                {state.shares.map((file) => (
+                {sentByDesktop.map((file) => (
                   <div className="file-line" key={file.id}>
                     <span title={file.name}>{file.name}</span>
                     <em>
+                      {formatSize(file.size)}
+                      <button
+                        className="modal-close"
+                        style={{ width: 18, height: 18, marginLeft: 8, fontSize: 11 }}
+                        onClick={() => onRemoveShare(file.id)}
+                      >
+                        ✕
+                      </button>
+                    </em>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* ---------------- 手机传上来的文件 ---------------- */}
+          {sentByPhone.length > 0 && (
+            <div style={{ marginTop: 16 }}>
+              <div className="panel-head">
+                <span className="section-title">手机传上来的文件（{sentByPhone.length}）</span>
+                <span className="panel-note">已存到接收目录；其他手机可下载</span>
+              </div>
+              <div className="file-preview">
+                {sentByPhone.map((file) => (
+                  <div className="file-line" key={file.id}>
+                    <span title={file.name}>{file.name}</span>
+                    <em>
+                      {file.from ? `${file.from} · ` : ''}
                       {formatSize(file.size)}
                       <button
                         className="modal-close"

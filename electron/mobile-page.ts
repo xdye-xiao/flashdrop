@@ -554,7 +554,7 @@ export function mobilePage(): string {
         var b = document.createElement('b');
         b.textContent = f.name;
         var s = document.createElement('span');
-        s.textContent = fmt(f.size);
+        s.textContent = fmt(f.size) + (f.origin === 'mobile' ? ' · 来自 ' + (f.from || '另一台手机') : '');
         meta.appendChild(b);
         meta.appendChild(s);
         var a = document.createElement('a');

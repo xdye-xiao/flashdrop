@@ -66,7 +66,7 @@ export function TransfersView({ transfers, onCancel, onRetry, onClear, onReveal 
                     </div>
                     <div className="t-sub">
                       {item.direction === 'send' ? '发给' : '来自'} {item.peerName} · {formatSize(item.size)}
-                      {item.source === 'mobile' ? ' · 手机' : ''}
+                      {item.source === 'mobile' && item.peerName !== '手机' ? ' · 手机' : ''}
                       {item.encrypted ? ' · 已加密' : ''}
                     </div>
                   </div>

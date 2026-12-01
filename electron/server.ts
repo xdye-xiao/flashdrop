@@ -12,6 +12,11 @@ export interface SharedFile {
   path: string
   name: string
   size: number
+  /** 谁放进分享区的：电脑主动分享的，还是手机传上来的 */
+  origin: 'desktop' | 'mobile'
+  /** 手机上传时记录是哪个设备传的，用来在界面区分「电脑发的」和「别的手机发的」 */
+  from?: string
+  fromDeviceId?: string
 }
 
 export interface ServerHooks {
@@ -19,7 +24,13 @@ export interface ServerHooks {
   settings(): Settings
   /** 让界面弹窗问用户收不收，返回 true 表示接受 */
   askIncoming(request: IncomingRequest): Promise<boolean>
-  beginReceive(info: { id: string; fileName: string; size: number; peerName: string }): void
+  beginReceive(info: {
+    id: string
+    fileName: string
+    size: number
+    peerName: string
+    source?: 'peer' | 'mobile'
+  }): void
   progressReceive(id: string, bytes: number): void
   endReceive(id: string, savedPath: string): void
   failReceive(id: string, message: string): void
@@ -37,7 +48,7 @@ export interface ServerHooks {
   /** 手机端主动解绑 */
   unpair(token: string): void
   /** 手机上传完成后把文件放进分享区，其他手机就能看到并下载（手机 ↔ 手机经电脑中转） */
-  shareUpload?(filePath: string): void
+  shareUpload?(filePath: string, from?: { deviceId?: string; deviceName?: string }): void
   /** 手机从电脑下载共享文件时的进度回调，用于统计与传输列表 */
   beginSharedDownload(info: { id: string; fileName: string; size: number }): void
   progressSharedDownload(id: string, bytes: number): void
@@ -202,7 +213,7 @@ export class LanServer {
       if (!device.open && !device.allowUpload) {
         return this.sendJson(res, 403, { ok: false, error: '这台手机没有上传权限，请在电脑端开启' })
       }
-      return this.handlePut(req, res, url, true)
+      return this.handlePut(req, res, url, true, device)
     }
 
     if (method === 'GET' && pathname === '/api/exists') {
@@ -214,7 +225,7 @@ export class LanServer {
       const hit = this.findExisting(rel, size, sig)
       // 命中秒传说明这份文件本来就该进分享区（手机想把它送到这台电脑），
       // 顺手登记一下，其他手机才能看到并下载
-      if (hit) this.hooks.shareUpload?.(hit)
+      if (hit) this.hooks.shareUpload?.(hit, { deviceId: device.id, deviceName: device.name })
       return this.sendJson(res, 200, { ok: true, exists: Boolean(hit), path: hit || '' })
     }
 
@@ -224,7 +235,11 @@ export class LanServer {
       if (!device.open && !device.allowDownload) {
         return this.sendJson(res, 200, { ok: true, files: [], denied: true })
       }
-      const list = this.hooks.outbox().map((f) => ({ id: f.id, name: f.name, size: f.size }))
+      const list = this.hooks
+        .outbox()
+        // 自己刚传上来的文件不再出现在自己的下载列表里，否则看着像是「电脑又发回来了」
+        .filter((f) => !(f.fromDeviceId && f.fromDeviceId === device.id))
+        .map((f) => ({ id: f.id, name: f.name, size: f.size, origin: f.origin, from: f.from }))
       return this.sendJson(res, 200, { ok: true, files: list })
     }
 
@@ -352,6 +367,7 @@ export class LanServer {
     res: http.ServerResponse,
     url: URL,
     fromMobile: boolean,
+    device?: { id: string; name: string },
   ) {
     const rawName = url.searchParams.get('name') || 'unnamed'
     // 取相对路径（目录传输时带 /），只做显示与落盘用，真正落点由下面的 relTarget 决定
@@ -370,10 +386,12 @@ export class LanServer {
       tid = newId()
       const target = relTarget(dir, relPath)
       const size = Math.max(0, Number(req.headers['content-length']) || 0)
-      session = { dir, peerName: '手机', files: new Map([[relPath, { path: target, size, received: offset }]]) }
+      // 记下真实设备名，桌面端才能显示「来自 某某的手机」，而不是笼统一个「手机」
+      const who = device?.name || '手机'
+      session = { dir, peerName: who, files: new Map([[relPath, { path: target, size, received: offset }]]) }
       this.sessions.set(tid, session)
       fileId = newId()
-      this.hooks.beginReceive({ id: fileId, fileName: name, size, peerName: '手机' })
+      this.hooks.beginReceive({ id: fileId, fileName: name, size, peerName: who, source: 'mobile' })
       setTimeout(() => this.sessions.delete(tid), 30 * 60 * 1000)
     } else {
       if (!session) return this.sendJson(res, 404, { ok: false, error: '会话已失效' })
@@ -429,7 +447,9 @@ export class LanServer {
         try {
           fs.renameSync(partPath, target.path)
           this.hooks.endReceive(fileId, target.path)
-          if (fromMobile) this.hooks.shareUpload?.(target.path)
+          if (fromMobile) {
+            this.hooks.shareUpload?.(target.path, { deviceId: device?.id, deviceName: device?.name })
+          }
           this.sendJson(res, 200, { ok: true, path: target.path })
         } catch (err) {
           this.hooks.failReceive(fileId, '保存文件失败')

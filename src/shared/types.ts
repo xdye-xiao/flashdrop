@@ -112,6 +112,10 @@ export interface MobileShare {
   name: string
   size: number
   createdAt: number
+  /** desktop = 电脑主动发到手机；mobile = 手机传上来的（其他手机可下载） */
+  origin: 'desktop' | 'mobile'
+  /** 手机上传时是哪台手机传的 */
+  from?: string
 }
 
 export interface SelfInfo {

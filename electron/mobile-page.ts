@@ -13,6 +13,12 @@ export function mobilePage(): string {
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#2f6bff" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="闪传" />
+<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 <title>闪传 · 手机互传</title>
 <style>
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -56,6 +62,15 @@ export function mobilePage(): string {
   .big-btn:active { transform: scale(.985); }
   .big-btn:disabled { opacity: .5; }
   .hint { margin: 10px 0 0; font-size: 11.5px; color: #8b93a8; text-align: center; line-height: 1.6; }
+  .tip {
+    display: flex; gap: 10px; align-items: flex-start; background: #fff;
+    border: 1px solid #dfe6f5; border-radius: 12px; padding: 10px 12px;
+    margin: 0 0 12px; font-size: 11.5px; color: #5a6478; line-height: 1.6;
+  }
+  .tip button {
+    border: 0; background: transparent; color: #9aa4b8; font-size: 17px;
+    line-height: 1; padding: 0 2px; cursor: pointer; flex: none;
+  }
   .task { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0f2f7; }
   .task:last-child { border-bottom: none; }
   .task .name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -147,6 +162,11 @@ export function mobilePage(): string {
 
   <div class="wrap">
     <div id="banner"></div>
+
+    <div id="installTip" class="tip" style="display:none">
+      <span>把本页「添加到主屏幕」，下次点图标就能用，不用再扫码；配对记录也会留着。</span>
+      <button id="tipClose" type="button" aria-label="知道了">×</button>
+    </div>
 
     <div class="card">
       <h2><span class="dot"></span>传到电脑</h2>
@@ -249,9 +269,28 @@ export function mobilePage(): string {
     document.getElementById('devName').textContent = (info && info.name) || '闪传';
     document.getElementById('boundAs').textContent = '已绑定 ' + ((info && info.device && info.device.name) || '');
     renderBanner();
+    maybeShowInstallTip();
     loadOutbox();
     if (outboxTimer) clearInterval(outboxTimer);
     outboxTimer = setInterval(loadOutbox, 4000);
+  }
+
+  /* 只在「不是主屏幕图标打开」且用户没关过时提示一次，扫码的复购摩擦就消失在这 */
+  function maybeShowInstallTip() {
+    var tip = document.getElementById('installTip');
+    if (!tip) return;
+    var dismissed = false;
+    try { dismissed = localStorage.getItem('flashdrop.installTip') === 'off'; } catch (e) {}
+    if (dismissed) return;
+    var standalone = window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    if (standalone) return;
+    tip.style.display = 'flex';
+    var close = document.getElementById('tipClose');
+    if (close) close.onclick = function () {
+      tip.style.display = 'none';
+      try { localStorage.setItem('flashdrop.installTip', 'off'); } catch (e) {}
+    };
   }
 
   function renderBanner() {

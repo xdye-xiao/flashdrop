@@ -122,6 +122,22 @@ export class LanServer {
     if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       return this.sendHtml(res, mobilePage())
     }
+    if (method === 'GET' && pathname === '/manifest.webmanifest') {
+      const self = this.hooks.self()
+      return this.sendJson(res, 200, {
+        name: `闪传 · ${self.name}`,
+        short_name: '闪传',
+        start_url: '/',
+        scope: '/',
+        display: 'standalone',
+        background_color: '#f2f4f8',
+        theme_color: '#2f6bff',
+        icons: [{ src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' }],
+      })
+    }
+    if (method === 'GET' && (pathname === '/icon-512.png' || pathname === '/apple-touch-icon.png')) {
+      return this.sendIcon(res)
+    }
     if (method === 'GET' && pathname === '/api/info') {
       const self = this.hooks.self()
       return this.sendJson(res, 200, {
@@ -466,6 +482,26 @@ export class LanServer {
     const body = Buffer.from(html, 'utf8')
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-length': body.length })
     res.end(body)
+  }
+
+  /** 手机「添加到主屏幕」用的图标，打包后在 resources 里，开发时回落到 build 目录 */
+  private sendIcon(res: http.ServerResponse) {
+    const candidates = [
+      process.resourcesPath ? path.join(process.resourcesPath, 'icon.png') : '',
+      path.join(__dirname, '../build/icon.png'),
+    ]
+    for (const candidate of candidates) {
+      if (candidate && fs.existsSync(candidate)) {
+        const body = fs.readFileSync(candidate)
+        res.writeHead(200, {
+          'content-type': 'image/png',
+          'content-length': body.length,
+          'cache-control': 'public, max-age=86400',
+        })
+        return res.end(body)
+      }
+    }
+    return this.sendJson(res, 404, { ok: false, error: '没有图标' })
   }
 }
 

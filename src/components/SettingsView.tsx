@@ -1,0 +1,146 @@
+import { useEffect, useState } from 'react'
+import type { Settings } from '../shared/types'
+import { IconCopy, IconFolder } from './icons'
+
+interface Props {
+  settings: Settings
+  port: number
+  onUpdate: (patch: Partial<Settings>) => void
+  onPickDir: () => void
+  onCopy: (text: string) => void
+}
+
+function Switch({ on, onChange }: { on: boolean; onChange: (next: boolean) => void }) {
+  return (
+    <button
+      className={`switch${on ? ' on' : ''}`}
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+    >
+      <i />
+    </button>
+  )
+}
+
+export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Props) {
+  const [name, setName] = useState(settings.deviceName)
+
+  useEffect(() => {
+    setName(settings.deviceName)
+  }, [settings.deviceName])
+
+  const commitName = () => {
+    const next = name.trim()
+    if (!next || next === settings.deviceName) {
+      setName(settings.deviceName)
+      return
+    }
+    onUpdate({ deviceName: next })
+  }
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1 className="page-title">设置</h1>
+          <p className="page-sub">修改后立即生效，不需要重启</p>
+        </div>
+      </div>
+
+      <div className="settings-card">
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">设备名称</div>
+            <div className="field-hint">其他电脑和手机上看到的就是这个名字</div>
+          </div>
+          <input
+            className="input"
+            value={name}
+            maxLength={24}
+            onChange={(e) => setName(e.target.value)}
+            onBlur={commitName}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+            }}
+          />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">接收文件保存位置</div>
+            <div className="field-hint" style={{ wordBreak: 'break-all' }}>
+              {settings.downloadDir}
+            </div>
+          </div>
+          <button className="mini-btn" onClick={onPickDir}>
+            更改
+          </button>
+          <button className="mini-btn" onClick={() => window.flashdrop.openFolder(settings.downloadDir)}>
+            <IconFolder size={12} /> 打开
+          </button>
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">自动接收文件</div>
+            <div className="field-hint">开启后不再逐个弹窗确认，适合自己的多台设备之间互传</div>
+          </div>
+          <Switch on={settings.autoAccept} onChange={(v) => onUpdate({ autoAccept: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">允许手机访问</div>
+            <div className="field-hint">关闭后手机扫码页将不能上传文件，电脑之间的互传不受影响</div>
+          </div>
+          <Switch on={settings.allowMobile} onChange={(v) => onUpdate({ allowMobile: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">桌面通知</div>
+            <div className="field-hint">收到文件或文字时在右下角弹出系统通知</div>
+          </div>
+          <Switch on={settings.notify} onChange={(v) => onUpdate({ notify: v })} />
+        </div>
+      </div>
+
+      <div className="settings-card">
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">服务端口</div>
+            <div className="field-hint">
+              手机通过 http://本机IP:{port} 访问。若被占用会自动顺延，首次运行请在 Windows
+              防火墙弹窗中点「允许访问」。
+            </div>
+          </div>
+          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>{port}</span>
+        </div>
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">局域网发现端口</div>
+            <div className="field-hint">UDP 48899，用于自动发现同网段的其他闪传设备</div>
+          </div>
+          <span style={{ fontSize: 13, fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+            {settings.discoveryPort}
+          </span>
+        </div>
+      </div>
+
+      <div className="settings-card">
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">闪传 FlashDrop 1.0.0</div>
+            <div className="field-hint">
+              Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传
+            </div>
+          </div>
+          <button className="mini-btn" onClick={() => onCopy(`http://${'127.0.0.1'}:${port}/`)}>
+            <IconCopy size={12} /> 复制地址
+          </button>
+        </div>
+      </div>
+    </>
+  )
+}

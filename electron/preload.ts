@@ -1,0 +1,66 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { AppState, IncomingRequest, Peer, Settings } from '../src/shared/types'
+
+/**
+ * 渲染进程唯一的能力入口。界面不直接碰 Node，
+ * 所有文件系统、网络、剪贴板操作都走这里转发给主进程。
+ */
+const api = {
+  getState: (): Promise<AppState> => ipcRenderer.invoke('state:get'),
+  getQr: (): Promise<string> => ipcRenderer.invoke('qr:get'),
+
+  pickFiles: (): Promise<string[]> => ipcRenderer.invoke('files:pick'),
+  sendFiles: (peer: Peer, paths: string[]): Promise<void> =>
+    ipcRenderer.invoke('send:files', peer, paths),
+
+  answerIncoming: (id: string, accept: boolean): Promise<void> =>
+    ipcRenderer.invoke('incoming:answer', id, accept),
+
+  cancelTransfer: (id: string): Promise<void> => ipcRenderer.invoke('transfer:cancel', id),
+  retryTransfer: (id: string): Promise<void> => ipcRenderer.invoke('transfer:retry', id),
+  clearTransfers: (): Promise<void> => ipcRenderer.invoke('transfer:clear'),
+
+  updateSettings: (patch: Partial<Settings>): Promise<Settings> =>
+    ipcRenderer.invoke('settings:update', patch),
+  pickDownloadDir: (): Promise<string | null> => ipcRenderer.invoke('settings:pickDir'),
+
+  shareToPhone: (paths: string[]) => ipcRenderer.invoke('share:toPhone', paths),
+  removeShare: (id: string): Promise<void> => ipcRenderer.invoke('share:remove', id),
+
+  openFolder: (target: string): Promise<void> => ipcRenderer.invoke('shell:openDir', target),
+  revealFile: (target: string): Promise<void> => ipcRenderer.invoke('shell:openPath', target),
+  copyText: (text: string): Promise<void> => ipcRenderer.invoke('clipboard:write', text),
+
+  /** 拖进窗口的 File 对象只有渲染层的引用，靠这个换成真实磁盘路径 */
+  pathForFile: (file: File): string => {
+    try {
+      return webUtils.getPathForFile(file)
+    } catch {
+      return ''
+    }
+  },
+
+  onState: (cb: (state: AppState) => void) => {
+    const handler = (_e: unknown, state: AppState) => cb(state)
+    ipcRenderer.on('state', handler)
+    return () => ipcRenderer.removeListener('state', handler)
+  },
+  onIncoming: (cb: (req: IncomingRequest) => void) => {
+    const handler = (_e: unknown, req: IncomingRequest) => cb(req)
+    ipcRenderer.on('incoming', handler)
+    return () => ipcRenderer.removeListener('incoming', handler)
+  },
+  onToast: (cb: (payload: { text: string; kind: 'ok' | 'error' }) => void) => {
+    const handler = (_e: unknown, payload: { text: string; kind: 'ok' | 'error' }) => cb(payload)
+    ipcRenderer.on('toast', handler)
+    return () => ipcRenderer.removeListener('toast', handler)
+  },
+
+  minimize: () => ipcRenderer.send('window:min'),
+  toggleMaximize: () => ipcRenderer.send('window:max'),
+  close: () => ipcRenderer.send('window:close'),
+}
+
+export type FlashDropApi = typeof api
+
+contextBridge.exposeInMainWorld('flashdrop', api)

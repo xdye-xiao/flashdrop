@@ -1,0 +1,396 @@
+import fs from 'node:fs'
+import http from 'node:http'
+import path from 'node:path'
+import { EventEmitter } from 'node:events'
+import type { TransferItem } from '../src/shared/types'
+
+/** 进度回调的最小间隔，避免高速传输时把主进程刷爆 */
+const PROGRESS_INTERVAL = 120
+
+export interface SendTarget {
+  id: string
+  name: string
+  ip: string
+  port: number
+}
+
+/**
+ * 传输任务簿记 + 发送实现。
+ *
+ * 发送协议（对端就是同一套 HTTP 服务）：
+ *   1. POST /api/offer   告诉对方我要发什么，等对方确认
+ *   2. GET  /api/status  问对方已经收到多少字节（断点续传用）
+ *   3. PUT  /api/file    从断点处开始流式推送文件内容
+ */
+export class Transfers extends EventEmitter {
+  private items = new Map<string, TransferItem>()
+  private samples = new Map<string, { bytes: number; at: number }>()
+  private timers = new Map<string, NodeJS.Timeout>()
+  private cancelers = new Map<string, () => void>()
+
+  list(): TransferItem[] {
+    return [...this.items.values()].sort((a, b) => b.startedAt - a.startedAt)
+  }
+
+  get(id: string) {
+    return this.items.get(id)
+  }
+
+  add(item: TransferItem) {
+    this.items.set(item.id, item)
+    this.emit('change')
+    return item
+  }
+
+  patch(id: string, patch: Partial<TransferItem>) {
+    const item = this.items.get(id)
+    if (!item) return
+    Object.assign(item, patch)
+    this.emit('change')
+  }
+
+  /** 收到数据时调用，负责算瞬时速度（指数平滑，避免数字乱跳） */
+  progress(id: string, transferred: number) {
+    const item = this.items.get(id)
+    if (!item) return
+    item.transferred = Math.min(transferred, item.size)
+    item.status = 'active'
+
+    const now = Date.now()
+    const prev = this.samples.get(id)
+    if (!prev) {
+      this.samples.set(id, { bytes: item.transferred, at: now })
+    } else if (now - prev.at >= 200) {
+      const instant = (item.transferred - prev.bytes) / ((now - prev.at) / 1000)
+      item.speed = item.speed > 0 ? item.speed * 0.55 + instant * 0.45 : instant
+      this.samples.set(id, { bytes: item.transferred, at: now })
+    }
+
+    // 用定时器节流，保证界面每 ~120ms 才更新一次
+    if (!this.timers.has(id)) {
+      const timer = setTimeout(() => {
+        this.timers.delete(id)
+        this.emit('change')
+      }, PROGRESS_INTERVAL)
+      this.timers.set(id, timer)
+    }
+  }
+
+  finish(id: string, savedPath?: string) {
+    const item = this.items.get(id)
+    if (!item) return
+    item.status = 'done'
+    item.transferred = item.size
+    item.speed = 0
+    item.endedAt = Date.now()
+    if (savedPath) item.savedPath = savedPath
+    this.cleanup(id)
+    this.emit('change')
+  }
+
+  fail(id: string, message: string) {
+    const item = this.items.get(id)
+    if (!item || item.status === 'canceled') return
+    item.status = 'failed'
+    item.error = message
+    item.speed = 0
+    item.endedAt = Date.now()
+    this.cleanup(id)
+    this.emit('change')
+  }
+
+  cancel(id: string) {
+    const item = this.items.get(id)
+    if (!item) return
+    this.cancelers.get(id)?.()
+    item.status = 'canceled'
+    item.speed = 0
+    item.endedAt = Date.now()
+    this.cleanup(id)
+    this.emit('change')
+  }
+
+  onCancel(id: string, fn: () => void) {
+    this.cancelers.set(id, fn)
+  }
+
+  clearFinished() {
+    for (const [id, item] of this.items) {
+      if (item.status === 'done' || item.status === 'failed' || item.status === 'canceled') {
+        this.items.delete(id)
+      }
+    }
+    this.emit('change')
+  }
+
+  private cleanup(id: string) {
+    const timer = this.timers.get(id)
+    if (timer) clearTimeout(timer)
+    this.timers.delete(id)
+    this.samples.delete(id)
+    this.cancelers.delete(id)
+  }
+}
+
+/* ---------------------------- 发送端实现 ---------------------------- */
+
+function newId() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
+}
+
+function postJson(
+  target: SendTarget,
+  urlPath: string,
+  payload: unknown,
+  timeout = 8000,
+): Promise<{ status: number; body: any }> {
+  return new Promise((resolve, reject) => {
+    const data = Buffer.from(JSON.stringify(payload))
+    const req = http.request(
+      {
+        host: target.ip,
+        port: target.port,
+        path: urlPath,
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'content-length': data.length,
+        },
+        timeout,
+      },
+      (res) => {
+        const chunks: Buffer[] = []
+        res.on('data', (c: Buffer) => chunks.push(c))
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8')
+          let body: any = text
+          try {
+            body = JSON.parse(text)
+          } catch {
+            /* 保持原始字符串 */
+          }
+          resolve({ status: res.statusCode || 0, body })
+        })
+      },
+    )
+    req.on('timeout', () => req.destroy(new Error('对方响应超时')))
+    req.on('error', reject)
+    req.end(data)
+  })
+}
+
+function getJson(target: SendTarget, urlPath: string, timeout = 5000): Promise<any> {
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: target.ip, port: target.port, path: urlPath, method: 'GET', timeout },
+      (res) => {
+        const chunks: Buffer[] = []
+        res.on('data', (c: Buffer) => chunks.push(c))
+        res.on('end', () => {
+          try {
+            resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
+          } catch {
+            resolve({})
+          }
+        })
+      },
+    )
+    req.on('timeout', () => req.destroy(new Error('对方响应超时')))
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+/**
+ * 发送一组文件：先整体发一次 offer 让对方确认，然后逐个文件传。
+ * 对方拒绝或中途出错都会把对应记录标成失败，不影响已经发出去的文件。
+ */
+export async function sendFiles(
+  manager: Transfers,
+  self: { id: string; name: string },
+  target: SendTarget,
+  filePaths: string[],
+): Promise<void> {
+  const entries = filePaths
+    .map((p) => {
+      try {
+        const stat = fs.statSync(p)
+        if (!stat.isFile()) return null
+        return { path: p, name: path.basename(p), size: stat.size }
+      } catch {
+        return null
+      }
+    })
+    .filter((x): x is { path: string; name: string; size: number } => !!x)
+
+  if (entries.length === 0) return
+
+  const records: TransferItem[] = entries.map((entry) => ({
+    id: newId(),
+    direction: 'send',
+    peerName: target.name,
+    fileName: entry.name,
+    filePath: entry.path,
+    peerIp: target.ip,
+    peerPort: target.port,
+    size: entry.size,
+    transferred: 0,
+    speed: 0,
+    status: 'waiting',
+    startedAt: Date.now(),
+    source: 'peer',
+  }))
+  records.forEach((r) => manager.add(r))
+
+  let batchId = ''
+  try {
+    const { status, body } = await postJson(target, '/api/offer', {
+      from: { id: self.id, name: self.name },
+      files: entries.map((e) => ({ name: e.name, size: e.size })),
+    })
+    if (status !== 200 || !body?.accept) {
+      const reason =
+        body?.reason === 'rejected' ? '对方拒绝了这次传输' : body?.reason || `对方响应异常（${status}）`
+      records.forEach((r) => manager.fail(r.id, reason))
+      return
+    }
+    batchId = String(body.tid || '')
+    records.forEach((r) => {
+      r.batchId = batchId
+    })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : '连不上对方设备'
+    records.forEach((r) => manager.fail(r.id, message))
+    return
+  }
+
+  for (let i = 0; i < entries.length; i++) {
+    await sendOne(manager, target, batchId, entries[i], records[i])
+  }
+}
+
+function sendOne(
+  manager: Transfers,
+  target: SendTarget,
+  batchId: string,
+  entry: { path: string; name: string; size: number },
+  record: TransferItem,
+): Promise<void> {
+  return new Promise((resolve) => {
+    const query = new URLSearchParams({ tid: batchId, name: entry.name })
+
+    getJson(target, `/api/status?${query.toString()}`)
+      .then((info) => {
+        const already = Math.max(0, Math.min(Number(info?.received) || 0, entry.size))
+        start(already)
+      })
+      .catch(() => start(0))
+
+    function start(offset: number) {
+      const remaining = entry.size - offset
+      if (remaining <= 0) {
+        manager.finish(record.id)
+        resolve()
+        return
+      }
+
+      let sent = offset
+      let settled = false
+      const req = http.request(
+        {
+          host: target.ip,
+          port: target.port,
+          path: `/api/file?${query.toString()}&offset=${offset}`,
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/octet-stream',
+            'content-length': remaining,
+            'x-file-name': encodeURIComponent(entry.name),
+          },
+        },
+        (res) => {
+          const chunks: Buffer[] = []
+          res.on('data', (c: Buffer) => chunks.push(c))
+          res.on('end', () => {
+            if (settled) return
+            settled = true
+            const ok = res.statusCode === 200
+            if (ok) manager.finish(record.id)
+            else manager.fail(record.id, '对方写入失败')
+            resolve()
+          })
+        },
+      )
+
+      manager.onCancel(record.id, () => {
+        settled = true
+        stream.destroy()
+        req.destroy()
+        resolve()
+      })
+
+      req.on('error', (err) => {
+        if (settled) return
+        settled = true
+        manager.fail(record.id, err.message || '网络中断')
+        resolve()
+      })
+
+      // 手动灌流：比 pipe 慢一点点，但能精确控制进度与取消
+      const stream = fs.createReadStream(entry.path, { start: offset })
+      stream.on('data', (chunk) => {
+        sent += chunk.length
+        manager.progress(record.id, sent)
+        if (!req.write(chunk)) stream.pause()
+      })
+      req.on('drain', () => stream.resume())
+      stream.on('end', () => req.end())
+      stream.on('error', (err) => {
+        if (settled) return
+        settled = true
+        manager.fail(record.id, err.message)
+        req.destroy()
+        resolve()
+      })
+    }
+  })
+}
+
+/* ---------------------------- 重试 / 续传 ---------------------------- */
+
+/**
+ * 失败重试：接收端会话还活着就直接接着传（真正意义上的断点续传），
+ * 会话过期了才重新走一次 offer。
+ */
+export async function retrySend(
+  manager: Transfers,
+  self: { id: string; name: string },
+  item: TransferItem,
+): Promise<void> {
+  if (!item.filePath || !item.peerIp || !item.peerPort) return
+  const target: SendTarget = {
+    id: '',
+    name: item.peerName,
+    ip: item.peerIp,
+    port: item.peerPort,
+  }
+  manager.patch(item.id, { status: 'waiting', error: undefined, speed: 0, endedAt: undefined })
+
+  if (item.batchId) {
+    const query = new URLSearchParams({ tid: item.batchId, name: item.fileName })
+    const info = await getJson(target, `/api/status?${query.toString()}`).catch(() => null)
+    if (info && info.ok) {
+      await sendOne(
+        manager,
+        target,
+        item.batchId,
+        { path: item.filePath, name: item.fileName, size: item.size },
+        item,
+      )
+      return
+    }
+  }
+  await sendFiles(manager, self, target, [item.filePath])
+}
+
+export { newId }

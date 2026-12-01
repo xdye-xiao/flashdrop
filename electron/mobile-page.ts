@@ -129,6 +129,12 @@ export function mobilePage(): string {
   #screenMain { display: none; }
   #screenMain.on { display: block; }
   .warn { background: #fff7e8; color: #9a6b00; border-radius: 12px; padding: 11px 13px; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+  .wx-url {
+    display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
+    background: #fff; border: 1px solid #f0d9a8; color: #6b4a00;
+    font-size: 12px; word-break: break-all; user-select: all; -webkit-user-select: all;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
 </style>
 </head>
 <body>
@@ -140,6 +146,9 @@ export function mobilePage(): string {
     <p>首次连接需要电脑端确认一次，之后就自动记住了</p>
   </div>
   <div class="wrap">
+    <div id="pairWxTip" class="warn" style="display:none">
+      你现在在微信里打开这个页面。小文件可以直接传；大文件建议点右上角「在浏览器中打开」后再传，成功率更高。
+    </div>
     <div class="card pair-card">
       <h2><span class="dot"></span>输入配对码</h2>
       <p class="sub">在电脑上打开「手机扫码」面板，把上面显示的 6 位数字填进来</p>
@@ -299,7 +308,8 @@ export function mobilePage(): string {
     var parts = [];
     if (d.allowUpload === false) parts.push('电脑端关闭了这台手机的上传权限，你可以下载但不能发文件');
     if (d.allowDownload === false) parts.push('电脑端关闭了这台手机的下载权限');
-    if (/MicroMessenger/i.test(ua())) parts.push('微信内置浏览器上传大文件可能失败，建议点右上角「在浏览器中打开」');
+    var inWechat = /MicroMessenger/i.test(ua());
+    if (inWechat) parts.push('微信内置浏览器上传大文件容易失败，建议点右上角「在浏览器中打开」');
     b.innerHTML = '';
     parts.forEach(function (p) {
       var div = document.createElement('div');
@@ -307,6 +317,17 @@ export function mobilePage(): string {
       div.textContent = p;
       b.appendChild(div);
     });
+    // 微信里再给一条可长按复制的地址，省得用户找不到「在浏览器中打开」
+    if (inWechat) {
+      var tip = document.createElement('div');
+      tip.className = 'warn';
+      tip.appendChild(document.createTextNode('长按下面这段地址可以复制，粘到浏览器里打开：'));
+      var code = document.createElement('code');
+      code.className = 'wx-url';
+      code.textContent = location.origin + '/';
+      tip.appendChild(code);
+      b.appendChild(tip);
+    }
     document.getElementById('pick').disabled = d.allowUpload === false;
   }
 
@@ -510,6 +531,12 @@ export function mobilePage(): string {
   }).catch(function () {
     showPair('连不上电脑，确认手机和电脑在同一个 Wi-Fi');
   });
+
+  // 微信内置浏览器：配对屏就先提醒一次，别等绑完了才发现大文件传不上
+  if (/MicroMessenger/i.test(ua())) {
+    var wxTip = document.getElementById('pairWxTip');
+    if (wxTip) wxTip.style.display = 'block';
+  }
 })();
 </script>
 </body>

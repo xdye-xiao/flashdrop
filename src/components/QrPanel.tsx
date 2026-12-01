@@ -85,6 +85,18 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, 
                 <li>用相机或微信扫上面的二维码</li>
                 <li>电脑上点「允许接入」完成绑定</li>
               </ol>
+
+              <button
+                className="mini-btn"
+                style={{ marginTop: 10, width: '100%' }}
+                onClick={() => onCopy(baseUrl)}
+                title="把地址粘到微信的「文件传输助手」，以后手机上点开就能传"
+              >
+                <IconCopy size={13} /> 复制链接，存在微信里
+              </button>
+              <p className="qr-hint">
+                粘到微信「文件传输助手」发给自己：以后在手机上点开这条消息就能传文件，不用再扫码（配对一次即可）。
+              </p>
             </div>
           </div>
 

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppState } from '../shared/types'
 import { formatSize } from '../lib/format'
-import { IconCopy, IconLock, IconPhone, IconRefresh, IconShield } from './icons'
+import { IconBolt, IconCopy, IconLock, IconMonitor, IconPhone, IconRefresh, IconShield } from './icons'
 
 interface Props {
   state: AppState
@@ -54,8 +54,55 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, 
         </div>
 
         <div className="modal-body">
+          {/* 链路可视化：左电脑、右手机，中间是走着的「数据包」 */}
+          <div className="qr-hero">
+            <div className="qr-hero-grid" aria-hidden="true" />
+            <div className="qr-hero-glow" aria-hidden="true" />
+
+            <div className="qr-hero-top">
+              <span className="qr-pill">
+                <i className="live-dot" />
+                局域网直连 · {state.paired.length ? '通道已建立' : '等待接入'}
+              </span>
+              <span className="qr-hero-host">{state.mobileUrl.replace(/^https?:\/\//, '').split('?')[0]}</span>
+            </div>
+
+            <div className="qr-link">
+              <div className="qr-node">
+                <IconMonitor size={15} />
+                <span>这台电脑</span>
+              </div>
+
+              <div className="qr-wire" aria-hidden="true">
+                <span className="wire-line" />
+                <span className="wire-pack p1" />
+                <span className="wire-pack p2" />
+                <span className="wire-pack p3" />
+              </div>
+
+              <div className={`qr-node${state.paired.length ? '' : ' ghost'}`}>
+                <IconPhone size={15} />
+                <span>{state.paired.length ? `${state.paired.length} 台已接入` : '等待手机'}</span>
+              </div>
+            </div>
+
+            <div className="qr-hero-foot">
+              <span>
+                <IconBolt size={12} /> 不过服务器 · 不上传云端
+              </span>
+              <span>
+                <IconShield size={12} /> 令牌鉴权 · 电脑间 AES-256-GCM
+              </span>
+            </div>
+          </div>
+
           <div className="qr-top">
-            <div className="qr-frame">
+            <div className="qr-frame hud">
+              <span className="hud-corner tl" aria-hidden="true" />
+              <span className="hud-corner tr" aria-hidden="true" />
+              <span className="hud-corner bl" aria-hidden="true" />
+              <span className="hud-corner br" aria-hidden="true" />
+              <span className="qr-scanband" aria-hidden="true" />
               {state.qr ? <img src={state.qr} alt="手机访问二维码" /> : <div style={{ height: 176 }} />}
             </div>
 

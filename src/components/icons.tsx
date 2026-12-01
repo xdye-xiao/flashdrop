@@ -25,6 +25,13 @@ export const IconDevices = ({ size }: { size?: number }) => (
   </Svg>
 )
 
+export const IconMonitor = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <rect x="2.5" y="4.5" width="19" height="12.5" rx="2" />
+    <path d="M9 21h6M12 17v4" />
+  </Svg>
+)
+
 export const IconTransfer = ({ size }: { size?: number }) => (
   <Svg size={size}>
     <path d="M4 8h13l-3-3M20 16H7l3 3" />

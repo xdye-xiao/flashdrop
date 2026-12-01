@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.3.1** | [FlashDrop-Setup-1.3.1.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.1/FlashDrop-Setup-1.3.1.exe) · 117 MB | 修正手机上传被误显示成「电脑发到手机」 |
+| **v1.4.0** | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) · 117 MB | 绑定面板链路可视化、二维码 HUD 边框 |
+| v1.3.1 | [FlashDrop-Setup-1.3.1.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.1/FlashDrop-Setup-1.3.1.exe) | 修正手机上传被误显示成「电脑发到手机」 |
 | v1.3.0 | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) | 电脑之间端到端加密（X25519 + AES-256-GCM） |
 | v1.2.0 | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
 | v1.1.0 | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
@@ -52,6 +53,7 @@
 - **电脑 → 手机**：电脑端把文件加入「分享区」，手机上点下载即可保存
 - **文字互传**：剪贴板内容一键同步到手机，免去发微信给自己
 - **扫码只发生一次**：页面带 Web App Manifest 和图标，绑定后可以「添加到主屏幕」，以后点桌面图标直接用，不再扫码（配对记录留在本机 localStorage）
+- **绑定面板的链路可视化**：顶部实时显示「这台电脑 ⇄ 手机」的连接状态，中间是流动的数据包动画；二维码套 HUD 角标 + 扫描光带（透明度压得很低，实测不影响识别）
 - **把入口存进微信**：二维码面板上有「复制链接，存在微信里」，把 `http://电脑IP:端口/` 粘到微信「文件传输助手」发给自己，之后在手机上点这条消息就能传文件，不用再扫码
 - **微信内置浏览器可用**：检测到 `MicroMessenger` 时配对屏和主屏都会提示「大文件建议在浏览器中打开」，并给出可长按复制的地址；小文件在微信里直接传也没问题
 - **不需要微信**：二维码是普通网址码，用系统相机 / 任何扫码器扫即可；用微信扫虽然也能打开，但会被塞进微信内置浏览器，大文件容易失败，页面检测到会提示「在浏览器中打开」
@@ -249,15 +251,6 @@ if (wait > 20) { stream.pause(); setTimeout(() => stream.resume(), wait) }
 
 所以这一页的边界很清晰：**只列微信已经替你落盘、且没加密的文件消息**。够用，因为「几百兆的课件、压缩包、录像」正好都是文件消息；不越界，因为一条聊天记录都不会被读。
 
-### 10. 端到端加密为什么只做电脑之间
-手机端走的是 `http://192.168.x.x`，**它不是安全上下文**（secure context），浏览器直接不提供 `crypto.subtle`——这条约束在写秒传时就撞上了（那份 SHA-256 只能自己用 JS 实现）。AES-GCM 如果也纯 JS 跑，几百兆会慢到不可用。
-
-所以加密只做电脑之间：两端都是 Node，`crypto` 有原生 X25519、AES-256-GCM、HKDF，性能没有损失。手机端要真加密只有两条路：
-1. 上 HTTPS + 自签证书：浏览器会警告，iOS 还得手动信任根证书，体验碎；
-2. 纯 JS AES：能跑，但 100MB 级文件会被 CPU 拖成几十秒甚至更久。
-
-选的是第 1 条以外的现实做法：手机端保持「内网明文 + 令牌鉴权」，并在文档里写清楚，而不是用一个半成品加密骗自己。
-
 ### 9. 右键菜单：注册表、降级和 argv 里的坑
 写的是 `HKCU\Software\Classes\*\shell\FlashDrop`，只影响当前用户，关掉开关就把键删掉，不留系统级残留：
 
@@ -275,6 +268,26 @@ if (wait > 20) { stream.pause(); setTimeout(() => stream.resume(), wait) }
 3. **冷启动时窗口还在加载**，`webContents.send` 发早了渲染进程收不到。现在判断 `isLoading()`，等 `did-finish-load` 再推状态并弹面板。
 
 Windows 11 把第三方菜单收进了「显示更多选项」（Shift+F10）：这是系统策略，想进新的一级菜单必须做 MSIX 稀疏包，本项目不做；设置页里有开关，可以随时关掉并删除注册项。
+
+---
+
+### 10. 端到端加密为什么只做电脑之间
+手机端走的是 `http://192.168.x.x`，**它不是安全上下文**（secure context），浏览器直接不提供 `crypto.subtle`——这条约束在写秒传时就撞上了（那份 SHA-256 只能自己用 JS 实现）。AES-GCM 如果也纯 JS 跑，几百兆会慢到不可用。
+
+所以加密只做电脑之间：两端都是 Node，`crypto` 有原生 X25519、AES-256-GCM、HKDF，性能没有损失。手机端要真加密只有两条路：
+1. 上 HTTPS + 自签证书：浏览器会警告，iOS 还得手动信任根证书，体验碎；
+2. 纯 JS AES：能跑，但 100MB 级文件会被 CPU 拖成几十秒甚至更久。
+
+选的是第 1 条以外的现实做法：手机端保持「内网明文 + 令牌鉴权」，并在文档里写清楚，而不是用一个半成品加密骗自己。
+
+### 11. 二维码上加动效，为什么还能扫得出来
+扫描光带是叠在二维码上方的，属于「有风险的好看」。做法上加了三条约束：
+
+1. **只用渐变透明度，不画实线**：峰值只有 `rgba(47,107,255,.14)`，上下两端渐隐，不产生硬边；
+2. **不压到定位图案的静区**：光带 `left/right` 各留 10px，只在码区内部竖向扫过；
+3. **`prefers-reduced-motion` 下直接关掉**，系统开了「减少动态效果」的用户看到的是一张静态码。
+
+验证不是「看着差不多」：用 Playwright 在动画的三个不同时刻各截一张二维码区域，再用 jsQR 解码，三帧都解出了完整 URL（含一次性配对令牌）。这一步必须自动化——哪天有人把透明度调高，测试会立刻挂。
 
 ---
 

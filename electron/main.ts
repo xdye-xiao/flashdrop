@@ -536,7 +536,7 @@ function setupIpc() {
 
   ipcMain.handle('send:files', async (_e, peer: Peer, paths: string[]) => {
     if (!peer?.ip || !paths?.length) return
-    await sendFiles(transfers, { id: store.selfId, name: store.settings.deviceName }, peer, paths)
+    await sendFiles(transfers, { id: store.selfId, name: store.settings.deviceName }, peer, paths, store.settings.encryptPeer)
   })
 
   ipcMain.handle('incoming:answer', (_e, id: string, accept: boolean) => {

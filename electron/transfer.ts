@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import { EventEmitter } from 'node:events'
+import { CHUNK, createKeyPair, deriveSessionKey, encryptedSize, alignResume, sealChunk } from './crypto-channel'
 import type { TransferItem } from '../src/shared/types'
 
 /** 进度回调的最小间隔，避免高速传输时把主进程刷爆 */
@@ -270,6 +271,7 @@ export async function sendFiles(
   self: { id: string; name: string },
   target: SendTarget,
   filePaths: string[],
+  useEncryption = true,
 ): Promise<void> {
   const entries = expandEntries(filePaths)
 
@@ -293,10 +295,14 @@ export async function sendFiles(
   records.forEach((r) => manager.add(r))
 
   let batchId = ''
+  let sessionKey: Buffer | undefined
   try {
+    // 每次传输都生成一对临时 X25519 密钥，传完即弃
+    const pair = useEncryption ? createKeyPair() : null
     const { status, body } = await postJson(target, '/api/offer', {
       from: { id: self.id, name: self.name },
       files: entries.map((e) => ({ name: e.name, size: e.size })),
+      enc: pair ? { pub: pair.pub } : undefined,
     })
     if (status !== 200 || !body?.accept) {
       const reason =
@@ -305,8 +311,16 @@ export async function sendFiles(
       return
     }
     batchId = String(body.tid || '')
+    if (pair && body?.enc?.pub) {
+      try {
+        sessionKey = deriveSessionKey(pair, String(body.enc.pub))
+      } catch {
+        sessionKey = undefined
+      }
+    }
     records.forEach((r) => {
       r.batchId = batchId
+      r.encrypted = Boolean(sessionKey)
     })
   } catch (err) {
     const message = err instanceof Error ? err.message : '连不上对方设备'
@@ -315,7 +329,7 @@ export async function sendFiles(
   }
 
   for (let i = 0; i < entries.length; i++) {
-    await sendOne(manager, target, batchId, entries[i], records[i])
+    await sendOne(manager, target, batchId, entries[i], records[i], sessionKey)
   }
 }
 
@@ -325,6 +339,7 @@ function sendOne(
   batchId: string,
   entry: { path: string; name: string; size: number },
   record: TransferItem,
+  sessionKey?: Buffer,
 ): Promise<void> {
   return new Promise((resolve) => {
     const query = new URLSearchParams({ tid: batchId, name: entry.name })
@@ -336,7 +351,11 @@ function sendOne(
       })
       .catch(() => start(0))
 
-    function start(offset: number) {
+    function start(rawOffset: number) {
+      // 加密时接收端只知道「写进去多少明文」，这里换算成块边界：
+      // 半块数据没法拼接（GCM tag 绑定整块），一律丢掉重传
+      const align = sessionKey ? alignResume(rawOffset) : { plainOffset: rawOffset, cipherOffset: rawOffset }
+      const offset = align.plainOffset
       const remaining = entry.size - offset
       if (remaining <= 0) {
         manager.finish(record.id)
@@ -346,16 +365,18 @@ function sendOne(
 
       let sent = offset
       let settled = false
+      const bodyLength = sessionKey ? encryptedSize(remaining) : remaining
       const req = http.request(
         {
           host: target.ip,
           port: target.port,
-          path: `/api/file?${query.toString()}&offset=${offset}`,
+          path: `/api/file?${query.toString()}&offset=${align.cipherOffset}`,
           method: 'PUT',
           headers: {
             'content-type': 'application/octet-stream',
-            'content-length': remaining,
+            'content-length': bodyLength,
             'x-file-name': encodeURIComponent(entry.name),
+            ...(sessionKey ? { 'x-fd-encrypted': '1' } : {}),
           },
         },
         (res) => {
@@ -387,15 +408,33 @@ function sendOne(
       })
 
       // 手动灌流：比 pipe 慢一点点，但能精确控制进度、取消与限速
-      const stream = fs.createReadStream(entry.path, { start: offset })
+      const stream = fs.createReadStream(entry.path, {
+        start: offset,
+        highWaterMark: sessionKey ? CHUNK : 64 * 1024,
+      })
       const limit = speedLimitBytes
       const limitStart = Date.now()
       let limitedBytes = 0
 
-      stream.on('data', (chunk) => {
+      stream.on('data', (plain: Buffer | string) => {
+        const chunk = typeof plain === 'string' ? Buffer.from(plain) : plain
+        // 加密时按 256KB 切块逐块封帧，进度仍按明文计，UI 上的速度和百分比才对得上
+        const parts: Buffer[] = []
+        if (sessionKey) {
+          for (let i = 0; i < chunk.length; i += CHUNK) {
+            parts.push(sealChunk(sessionKey, chunk.subarray(i, Math.min(i + CHUNK, chunk.length))))
+          }
+        } else {
+          parts.push(chunk)
+        }
+        for (const part of parts) {
+          if (!req.write(part)) {
+            stream.pause()
+            break
+          }
+        }
         sent += chunk.length
         manager.progress(record.id, sent)
-        if (!req.write(chunk)) stream.pause()
 
         if (limit > 0 && !settled) {
           limitedBytes += chunk.length

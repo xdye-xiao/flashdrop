@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.2.0** | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) · 117 MB | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
+| **v1.3.0** | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) · 117 MB | 电脑之间端到端加密（X25519 + AES-256-GCM） |
+| v1.2.0 | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
 | v1.1.0 | [FlashDrop-Setup-1.1.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.1.0/FlashDrop-Setup-1.1.0.exe) | 设备绑定 + 传输统计 + 出站限速 + 断点续传 |
 | v1.0.0 | [FlashDrop-Setup-1.0.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.0.0/FlashDrop-Setup-1.0.0.exe) | 首个可用版本，无绑定鉴权，仅供对比 |
 
@@ -77,6 +78,13 @@
 - 手机上传的文件接收完会自动进分享区，其他已绑定手机的「可下载的文件」里立刻出现
 - 等于把电脑当成了一个局域网中转站：A 手机 → 电脑 → B 手机，全程不出内网
 - 权限沿用设备级开关（某台手机关掉下载，就取不到）
+
+### 端到端加密（v1.3，电脑之间）
+- 每次传输现场生成一对 **X25519 临时密钥**，随 offer 交换，ECDH 出共享密钥后用 HKDF-SHA256 派生 32 字节会话密钥
+- 文件按 **256KB 分块**，每块独立 **AES-256-GCM**（每块随机 12 字节 IV），帧格式 `[4B 明文长度][12B IV][密文][16B tag]`
+- 收完一块就解密写盘，中断后从块边界续传——加密不牺牲「不占内存」和「断点续传」
+- tag 校验失败直接判失败，不会把被改动的字节写进磁盘
+- 设置里可关闭；两端都关才会退回明文。手机端目前不加密（原因见技术要点第 10 节）
 
 ### 传输统计
 - 历史记录落盘（`history.json`），重启后仍在
@@ -237,6 +245,15 @@ if (wait > 20) { stream.pause(); setTimeout(() => stream.resume(), wait) }
 | 聊天文字 | `db_storage\*.db`（SQLCipher） | ❌ 读了就是侵犯隐私，坚决不碰 |
 
 所以这一页的边界很清晰：**只列微信已经替你落盘、且没加密的文件消息**。够用，因为「几百兆的课件、压缩包、录像」正好都是文件消息；不越界，因为一条聊天记录都不会被读。
+
+### 10. 端到端加密为什么只做电脑之间
+手机端走的是 `http://192.168.x.x`，**它不是安全上下文**（secure context），浏览器直接不提供 `crypto.subtle`——这条约束在写秒传时就撞上了（那份 SHA-256 只能自己用 JS 实现）。AES-GCM 如果也纯 JS 跑，几百兆会慢到不可用。
+
+所以加密只做电脑之间：两端都是 Node，`crypto` 有原生 X25519、AES-256-GCM、HKDF，性能没有损失。手机端要真加密只有两条路：
+1. 上 HTTPS + 自签证书：浏览器会警告，iOS 还得手动信任根证书，体验碎；
+2. 纯 JS AES：能跑，但 100MB 级文件会被 CPU 拖成几十秒甚至更久。
+
+选的是第 1 条以外的现实做法：手机端保持「内网明文 + 令牌鉴权」，并在文档里写清楚，而不是用一个半成品加密骗自己。
 
 ### 9. 右键菜单：注册表、降级和 argv 里的坑
 写的是 `HKCU\Software\Classes\*\shell\FlashDrop`，只影响当前用户，关掉开关就把键删掉，不留系统级残留：

@@ -34,6 +34,8 @@ export interface TransferItem {
   startedAt: number
   endedAt?: number
   source: 'peer' | 'mobile'
+  /** 电脑之间是否走了端到端加密（v1.3） */
+  encrypted?: boolean
   /** 发送端才有：源文件路径与对端地址，失败重试时要用 */
   filePath?: string
   peerIp?: string
@@ -91,6 +93,8 @@ export interface Settings {
   wechatDir: string
   /** 是否在资源管理器右键菜单里注册「用闪传发送到手机」 */
   shellMenu: boolean
+  /** 电脑之间是否启用端到端加密（X25519 + AES-256-GCM） */
+  encryptPeer: boolean
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */

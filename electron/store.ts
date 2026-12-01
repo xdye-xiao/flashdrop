@@ -42,6 +42,7 @@ export class Store {
         requirePairing: true,
         wechatDir: '',
         shellMenu: true,
+        encryptPeer: true,
       },
       paired: [],
     }

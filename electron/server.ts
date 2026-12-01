@@ -4,6 +4,7 @@ import path from 'node:path'
 import { newId } from './transfer'
 import { mobilePage } from './mobile-page'
 import { fingerprintOfFile } from './fingerprint'
+import { CHUNK, FRAME_OVERHEAD, ChunkDecoder, createKeyPair, deriveSessionKey } from './crypto-channel'
 import type { IncomingRequest, PairedDevice, Platform, Settings } from '../src/shared/types'
 
 export interface SharedFile {
@@ -53,6 +54,8 @@ interface Session {
   dir: string
   peerName: string
   files: Map<string, SessionFile>
+  /** 对方要求端到端加密时才有：本次会话的 AES-256-GCM 密钥 */
+  encKey?: Buffer
 }
 
 const MAX_JSON = 1024 * 1024
@@ -319,6 +322,19 @@ export class LanServer {
     const dir = this.hooks.settings().downloadDir
     fs.mkdirSync(dir, { recursive: true })
     const session: Session = { dir, peerName: request.fromName, files: new Map() }
+
+    // 端到端加密协商：对方带了临时公钥就回一个自己的，双方 ECDH 出同一个会话密钥
+    let encReply: { pub: string } | undefined
+    const peerPub = typeof body?.enc?.pub === 'string' ? body.enc.pub : ''
+    if (peerPub) {
+      try {
+        const pair = createKeyPair()
+        session.encKey = deriveSessionKey(pair, peerPub)
+        encReply = { pub: pair.pub }
+      } catch {
+        session.encKey = undefined
+      }
+    }
     for (const entry of entries) {
       const target = relTarget(dir, entry.name)
       session.files.set(entry.name, { path: target, size: entry.size, received: 0 })
@@ -328,7 +344,7 @@ export class LanServer {
     // 会话 30 分钟没动就清掉，避免内存泄漏
     setTimeout(() => this.sessions.delete(request.id), 30 * 60 * 1000)
 
-    this.sendJson(res, 200, { ok: true, accept: true, tid: request.id })
+    this.sendJson(res, 200, { ok: true, accept: true, tid: request.id, enc: encReply })
   }
 
   private async handlePut(
@@ -378,11 +394,24 @@ export class LanServer {
     if (!session) return this.sendJson(res, 404, { ok: false, error: '会话已失效' })
     const target = session.files.get(relPath)
     if (!target) return this.sendJson(res, 400, { ok: false, error: '文件名不匹配' })
+    const encKey = session.encKey
+    // 加密流里 offset 是密文长度；接收端只认「完整分块」的明文边界，半块直接丢掉重传
+    const plainStart = encKey ? Math.floor(offset / (CHUNK + FRAME_OVERHEAD)) * CHUNK : offset
     const partPath = `${target.path}.part`
-    const append = offset > 0 && fs.existsSync(partPath)
-    target.received = append ? offset : 0
+    const append = plainStart > 0 && fs.existsSync(partPath)
+    target.received = append ? plainStart : 0
+    if (append) {
+      try {
+        fs.truncateSync(partPath, plainStart)
+      } catch {
+        /* 截断失败就让接下来的写入覆盖它 */
+      }
+    }
 
-    const stream = fs.createWriteStream(partPath, append ? { flags: 'a' } : { flags: 'w' })
+    const stream = fs.createWriteStream(
+      partPath,
+      append ? { flags: 'r+', start: plainStart } : { flags: 'w' },
+    )
 
     let settled = false
     const finalize = () => {
@@ -409,13 +438,49 @@ export class LanServer {
       })
     }
 
-    req.on('data', (chunk: Buffer) => {
-      target.received += chunk.length
+    const writePlain = (buf: Buffer) => {
+      target.received += buf.length
       this.hooks.progressReceive(fileId, target.received)
-      if (!stream.write(chunk)) req.pause()
-    })
+      if (!stream.write(buf)) req.pause()
+    }
+
+    if (encKey) {
+      const decoder = new ChunkDecoder(encKey)
+      let broken = false
+      req.on('data', (chunk: Buffer) => {
+        if (broken || settled) return
+        try {
+          for (const plain of decoder.push(chunk)) writePlain(plain)
+        } catch {
+          broken = true
+          settled = true
+          stream.end()
+          this.hooks.failReceive(fileId, '解密失败：数据被改动或密钥不匹配')
+          if (!res.headersSent) this.sendJson(res, 400, { ok: false, error: 'decrypt' })
+          req.destroy()
+        }
+      })
+      req.on('end', () => {
+        if (broken || settled) return
+        try {
+          decoder.end()
+        } catch {
+          settled = true
+          stream.end()
+          this.hooks.failReceive(fileId, '密文不完整，文件被截断')
+          if (!res.headersSent) this.sendJson(res, 400, { ok: false, error: 'truncated' })
+          return
+        }
+        finalize()
+      })
+    } else {
+      req.on('data', (chunk: Buffer) => {
+        if (settled) return
+        writePlain(chunk)
+      })
+      req.on('end', finalize)
+    }
     stream.on('drain', () => req.resume())
-    req.on('end', finalize)
     req.on('aborted', () => {
       if (settled) return
       settled = true

@@ -146,6 +146,16 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
 
         <div className="field">
           <div className="field-main">
+            <div className="field-label">电脑之间加密传输</div>
+            <div className="field-hint">
+              每次传输临时协商 X25519 密钥，内容按 256KB 分块用 AES-256-GCM 加密；两端都关掉才会退回明文，手机端目前不加密。
+            </div>
+          </div>
+          <Switch on={settings.encryptPeer} onChange={(v) => onUpdate({ encryptPeer: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
             <div className="field-label">出站限速</div>
             <div className="field-hint">限制这台电脑往外发文件的速度，避免把整个宿舍的网占满</div>
           </div>
@@ -189,9 +199,9 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
       <div className="settings-card">
         <div className="field">
           <div className="field-main">
-            <div className="field-label">闪传 FlashDrop 1.2.0</div>
+            <div className="field-label">闪传 FlashDrop 1.3.0</div>
             <div className="field-hint">
-              Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传 ｜ 设备绑定 ｜ 目录传输 ｜ 秒传
+              Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传 ｜ 设备绑定 ｜ 目录传输 ｜ 秒传 ｜ 端到端加密
             </div>
           </div>
           <button className="mini-btn" onClick={() => onCopy(`http://${'127.0.0.1'}:${port}/`)}>

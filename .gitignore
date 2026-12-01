@@ -6,6 +6,7 @@ dist/
 dist-electron/
 release/
 release2/
+release3/
 out/
 
 # 日志与缓存

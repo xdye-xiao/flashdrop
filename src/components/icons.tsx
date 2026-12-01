@@ -125,6 +125,13 @@ export const IconChart = ({ size }: { size?: number }) => (
   </Svg>
 )
 
+export const IconChat = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M4 5.5h12.5a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H10l-4.5 3.2V15.5H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2z" />
+    <path d="M7 10.5h9" />
+  </Svg>
+)
+
 export const IconShield = ({ size }: { size?: number }) => (
   <Svg size={size}>
     <path d="M12 3l7 3v5.5c0 4.4-2.9 8.3-7 9.5-4.1-1.2-7-5.1-7-9.5V6z" />

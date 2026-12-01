@@ -4,14 +4,15 @@ import { TitleBar } from './components/TitleBar'
 import { DevicesView } from './components/DevicesView'
 import { TransfersView } from './components/TransfersView'
 import { StatsView } from './components/StatsView'
+import { WechatView } from './components/WechatView'
 import { SettingsView } from './components/SettingsView'
 import { QrPanel } from './components/QrPanel'
 import { IncomingDialog } from './components/IncomingDialog'
 import { PairDialog } from './components/PairDialog'
 import { TargetPicker } from './components/TargetPicker'
-import { IconChart, IconDevices, IconSettings, IconTransfer } from './components/icons'
+import { IconChart, IconChat, IconDevices, IconSettings, IconTransfer } from './components/icons'
 
-type Tab = 'devices' | 'transfers' | 'stats' | 'settings'
+type Tab = 'devices' | 'transfers' | 'wechat' | 'stats' | 'settings'
 
 interface Toast {
   id: number
@@ -72,12 +73,17 @@ export default function App() {
     setPendingPaths(paths)
   }
 
-  const shareToPhone = async () => {
-    const paths = await api.pickFiles()
+  const sharePaths = async (paths: string[]) => {
     if (!paths.length) return
     await api.shareToPhone(paths)
     setQrOpen(true)
     toast(`已加入手机下载列表（${paths.length} 个文件）`)
+  }
+
+  const shareToPhone = async () => {
+    const paths = await api.pickFiles()
+    if (!paths.length) return
+    await sharePaths(paths)
   }
 
   const answerIncoming = async (accept: boolean) => {
@@ -124,7 +130,9 @@ export default function App() {
         const paths = Array.from(e.dataTransfer.files)
           .map((file) => api.pathForFile(file))
           .filter(Boolean)
-        if (paths.length) pickAndSend(undefined, paths)
+        if (!paths.length) return
+        if ((state?.peers.length ?? 0) === 0) sharePaths(paths)
+        else pickAndSend(undefined, paths)
       }}
     >
       <TitleBar subtitle={`${state.self.ip}:${state.self.port} · ${activeCount ? `传输中 ${activeCount}` : '待命中'}`} />
@@ -142,6 +150,10 @@ export default function App() {
             <IconTransfer size={20} />
             <span>传输</span>
             {activeCount > 0 && <span className="rail-badge">{activeCount}</span>}
+          </button>
+          <button className={`rail-item${tab === 'wechat' ? ' active' : ''}`} onClick={() => setTab('wechat')}>
+            <IconChat size={20} />
+            <span>微信</span>
           </button>
           <button className={`rail-item${tab === 'stats' ? ' active' : ''}`} onClick={() => setTab('stats')}>
             <IconChart size={20} />
@@ -179,6 +191,13 @@ export default function App() {
               onRetry={(id) => api.retryTransfer(id)}
               onClear={() => api.clearTransfers()}
               onReveal={(path) => api.revealFile(path)}
+            />
+          )}
+          {tab === 'wechat' && (
+            <WechatView
+              onShareToPhone={(paths) => sharePaths(paths)}
+              onReveal={(path) => api.revealFile(path)}
+              onToast={toast}
             />
           )}
           {tab === 'stats' && <StatsView state={state} onClear={() => api.clearHistory()} />}

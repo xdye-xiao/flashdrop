@@ -118,6 +118,24 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
 
         <div className="field">
           <div className="field-main">
+            <div className="field-label">微信文件目录</div>
+            <div className="field-hint" style={{ wordBreak: 'break-all' }}>
+              {settings.wechatDir || '自动探测（Documents\\xwechat_files 与 WeChat Files）'}
+            </div>
+          </div>
+          <button
+            className="mini-btn"
+            onClick={async () => {
+              const dir = await window.flashdrop.pickWechatDir()
+              if (dir) onUpdate({})
+            }}
+          >
+            更改
+          </button>
+        </div>
+
+        <div className="field">
+          <div className="field-main">
             <div className="field-label">出站限速</div>
             <div className="field-hint">限制这台电脑往外发文件的速度，避免把整个宿舍的网占满</div>
           </div>

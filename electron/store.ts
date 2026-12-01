@@ -40,6 +40,7 @@ export class Store {
         discoveryPort: 48899,
         speedLimit: 0,
         requirePairing: true,
+        wechatDir: '',
       },
       paired: [],
     }

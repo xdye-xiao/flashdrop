@@ -19,6 +19,7 @@ import { History } from './history'
 import { Discovery, primaryAddress } from './discovery'
 import { LanServer, type SharedFile } from './server'
 import { Transfers, retrySend, sendFiles, setSpeedLimit, newId } from './transfer'
+import { scanWechat } from './wechat'
 import type { AppState, IncomingRequest, PairRequest, Peer, Settings } from '../src/shared/types'
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL)
@@ -565,6 +566,21 @@ function setupIpc() {
   ipcMain.handle('share:remove', (_e, id: string) => {
     shares.delete(id)
     pushState()
+  })
+
+  /* ------------------------- 微信文件（只读本地已下载的文件） ------------------------- */
+  ipcMain.handle('wechat:scan', (_e, days: number) => scanWechat(store.settings.wechatDir, days))
+
+  ipcMain.handle('wechat:pickDir', async () => {
+    if (!win) return null
+    const result = await dialog.showOpenDialog(win, {
+      title: '选择微信文件目录（微信 → 设置 → 文件管理 里可以看到）',
+      properties: ['openDirectory'],
+    })
+    if (result.canceled) return null
+    const dir = result.filePaths[0]
+    store.update({ wechatDir: dir })
+    return dir
   })
 
   ipcMain.handle('shell:openDir', (_e, target: string) => {

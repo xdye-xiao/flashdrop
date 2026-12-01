@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import type { AppState, IncomingRequest, PairedDevice, PairRequest, Peer, Settings } from '../src/shared/types'
+import type { WechatScanResult } from './wechat'
 
 /**
  * 渲染进程唯一的能力入口。界面不直接碰 Node，
@@ -34,6 +35,10 @@ const api = {
 
   shareToPhone: (paths: string[]) => ipcRenderer.invoke('share:toPhone', paths),
   removeShare: (id: string): Promise<void> => ipcRenderer.invoke('share:remove', id),
+
+  /** 扫描微信在电脑上已经下载好的文件（只读磁盘，不碰聊天数据库） */
+  scanWechat: (days: number): Promise<WechatScanResult> => ipcRenderer.invoke('wechat:scan', days),
+  pickWechatDir: (): Promise<string | null> => ipcRenderer.invoke('wechat:pickDir'),
 
   openFolder: (target: string): Promise<void> => ipcRenderer.invoke('shell:openDir', target),
   revealFile: (target: string): Promise<void> => ipcRenderer.invoke('shell:openPath', target),

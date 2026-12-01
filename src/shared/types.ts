@@ -87,6 +87,8 @@ export interface Settings {
   speedLimit: number
   /** 是否要求手机先配对才能访问（关掉则退回旧的开放模式） */
   requirePairing: boolean
+  /** 微信文件目录；留空表示自动探测 %USERPROFILE%\Documents 下的两套结构 */
+  wechatDir: string
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */

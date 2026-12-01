@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.4.0** | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) · 117 MB | 绑定面板链路可视化、二维码 HUD 边框 |
+| **v1.5.0** | [FlashDrop-Setup-1.5.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.5.0/FlashDrop-Setup-1.5.0.exe) · 117 MB | 热血漫画主题：墨黑 + 血红、速度线、网点、斜切 |
+| v1.4.0 | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) | 绑定面板链路可视化、二维码 HUD 边框 |
 | v1.3.1 | [FlashDrop-Setup-1.3.1.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.1/FlashDrop-Setup-1.3.1.exe) | 修正手机上传被误显示成「电脑发到手机」 |
 | v1.3.0 | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) | 电脑之间端到端加密（X25519 + AES-256-GCM） |
 | v1.2.0 | [FlashDrop-Setup-1.2.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.2.0/FlashDrop-Setup-1.2.0.exe) | 目录传输 + 秒传 + 手机互传 + 微信入口 + 右键菜单 |
@@ -54,6 +55,7 @@
 - **文字互传**：剪贴板内容一键同步到手机，免去发微信给自己
 - **扫码只发生一次**：页面带 Web App Manifest 和图标，绑定后可以「添加到主屏幕」，以后点桌面图标直接用，不再扫码（配对记录留在本机 localStorage）
 - **绑定面板的链路可视化**：顶部实时显示「这台电脑 ⇄ 手机」的连接状态，中间是流动的数据包动画；二维码套 HUD 角标 + 扫描光带（透明度压得很低，实测不影响识别）
+- **热血漫画主题**：墨黑 + 血红的配色，主页面本机卡带放射速度线、印刷网点、血色斜切与斜体粗标题；页面底色是一层极淡的网点纸纹。视觉语言取自少年漫的头图排版，**不使用任何动漫角色形象**（版权原因，见技术要点第 12 节）
 - **把入口存进微信**：二维码面板上有「复制链接，存在微信里」，把 `http://电脑IP:端口/` 粘到微信「文件传输助手」发给自己，之后在手机上点这条消息就能传文件，不用再扫码
 - **微信内置浏览器可用**：检测到 `MicroMessenger` 时配对屏和主屏都会提示「大文件建议在浏览器中打开」，并给出可长按复制的地址；小文件在微信里直接传也没问题
 - **不需要微信**：二维码是普通网址码，用系统相机 / 任何扫码器扫即可；用微信扫虽然也能打开，但会被塞进微信内置浏览器，大文件容易失败，页面检测到会提示「在浏览器中打开」
@@ -290,6 +292,20 @@ Windows 11 把第三方菜单收进了「显示更多选项」（Shift+F10）：
 验证不是「看着差不多」：用 Playwright 在动画的三个不同时刻各截一张二维码区域，再用 jsQR 解码，三帧都解出了完整 URL（含一次性配对令牌）。这一步必须自动化——哪天有人把透明度调高，测试会立刻挂。
 
 ---
+
+### 12. 为什么不用动漫角色，只用「视觉语言」
+需求里提到「参考动漫热血人物」。角色形象、作品名称、标志性构图都受版权保护，放进软件里属于侵权风险；而且角色会喧宾夺主——用户是来传文件的，不是来看图的。
+
+所以借的是**语法**而不是**素材**，这四件套就够撑起"热血"的感觉：
+
+| 手法 | 出处 | 在本项目里怎么落的 |
+|---|---|---|
+| 墨黑底 + 血红 | 少年漫头图 / 赛车动画 | `--accent: #e11d2a`，主视觉卡用 `#17100f → #2b0d10` 深底 + 血红径向光 |
+| 放射速度线 | 漫画集中线 | `repeating-conic-gradient` 做细密扇形，38 秒一圈极慢旋转 |
+| 印刷网点 | 网点纸 | `radial-gradient` 1px 点阵，主卡 60% 透明度、页面底纹 5.5% |
+| 斜切与斜体 | 冲击感排版 | 标题 `skewX(-16deg)` 斜条、卡片右上血色斜块、设备名斜体加粗 |
+
+全部是 CSS 生成的矢量纹理，没有位图素材，所以不增加安装包体积，也不会在高分屏上糊。
 
 ## 五、运行方式
 

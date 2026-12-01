@@ -168,7 +168,7 @@ export default function App() {
             <span>设置</span>
           </button>
           <div className="rail-foot">
-            v1.4.0
+            v1.5.0
             <br />
             本机直连
           </div>

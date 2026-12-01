@@ -42,9 +42,14 @@ export function DevicesView({ state, onOpenQr, onPickFiles, onPickFolder, onSend
       </div>
 
       <div className="self-card">
+        <span className="manga-speed" aria-hidden="true" />
+        <span className="manga-dots" aria-hidden="true" />
+        <span className="manga-slash" aria-hidden="true" />
+        <span className="manga-blade" aria-hidden="true" />
         <div className="self-main">
-          <div className="self-tag">My Device</div>
+          <div className="self-tag">My Device · 本机</div>
           <div className="self-name">{state.settings.deviceName}</div>
+          <span className="self-underline" aria-hidden="true" />
           <div className="self-meta">
             <span>{state.self.ip}</span>
             <span>端口 {state.self.port}</span>
@@ -88,7 +93,7 @@ export function DevicesView({ state, onOpenQr, onPickFiles, onPickFolder, onSend
             <div
               key={peer.id}
               className="peer-card"
-              style={hoverPeer === peer.id ? { borderColor: '#2f6bff', background: '#f8faff' } : undefined}
+              style={hoverPeer === peer.id ? { borderColor: '#e11d2a', background: '#fdf5f5', boxShadow: '0 8px 22px rgba(225,29,42,0.14)' } : undefined}
               onDragOver={(e) => {
                 e.preventDefault()
                 setHoverPeer(peer.id)

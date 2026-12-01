@@ -1,19 +1,19 @@
 :root {
-  --bg: #f4f6fa;
+  --bg: #f7f3f3;
   --card: #ffffff;
-  --line: #eaeef6;
-  --line-soft: #f2f5fa;
-  --text: #16203a;
-  --text-2: #48526b;
-  --muted: #818b9f;
-  --accent: #2f6bff;
-  --accent-2: #6a4bff;
-  --accent-soft: #eef3ff;
+  --line: #efe5e3;
+  --line-soft: #f9f2f1;
+  --text: #1a1113;
+  --text-2: #4c4043;
+  --muted: #8b7f82;
+  --accent: #e11d2a;
+  --accent-2: #ff7a18;
+  --accent-soft: #ffe9ea;
   --ok: #12a150;
   --warn: #d97706;
   --err: #e5484d;
-  --shadow-sm: 0 1px 2px rgba(22, 32, 58, 0.05), 0 3px 10px rgba(22, 32, 58, 0.04);
-  --shadow-md: 0 8px 26px rgba(22, 32, 58, 0.09);
+  --shadow-sm: 0 1px 2px rgba(40, 14, 16, 0.05), 0 3px 10px rgba(40, 14, 16, 0.04);
+  --shadow-md: 0 8px 26px rgba(40, 14, 16, 0.1);
   --radius: 14px;
 }
 
@@ -82,13 +82,13 @@ button {
   width: 21px;
   height: 21px;
   border-radius: 6px;
-  background: linear-gradient(135deg, #2f6bff, #6a4bff);
+  background: linear-gradient(135deg, #e11d2a, #ff7a18);
   display: flex;
   align-items: center;
   justify-content: center;
   color: #fff;
   font-size: 12px;
-  box-shadow: 0 3px 8px rgba(47, 107, 255, 0.32);
+  box-shadow: 0 3px 8px rgba(225, 29, 42, 0.34);
 }
 
 .tb-title {
@@ -167,7 +167,7 @@ button {
 }
 
 .rail-item:hover {
-  background: #f6f8fd;
+  background: #faf4f4;
   color: var(--text-2);
 }
 
@@ -196,11 +196,14 @@ button {
   margin-top: auto;
   text-align: center;
   font-size: 10.5px;
-  color: #aab3c4;
+  color: #a89a9d;
   line-height: 1.5;
 }
 
 .main {
+  /* 纸张感的网点底纹：漫画印刷的调子，压到几乎看不见，不干扰阅读 */
+  background-image: radial-gradient(rgba(225, 29, 42, 0.055) 1px, transparent 1.1px);
+  background-size: 15px 15px;
   flex: 1;
   min-width: 0;
   overflow-y: auto;
@@ -222,6 +225,19 @@ button {
   letter-spacing: -0.2px;
 }
 
+/* 标题前的血色斜条：漫画刊头的口味 */
+.page-head .page-title::before {
+  content: '';
+  display: inline-block;
+  width: 4px;
+  height: 15px;
+  margin-right: 9px;
+  vertical-align: -2px;
+  transform: skewX(-16deg);
+  background: linear-gradient(180deg, #ff2d3f, #b30d19);
+  border-radius: 1px;
+}
+
 .page-sub {
   margin: 5px 0 0;
   font-size: 12px;
@@ -230,40 +246,126 @@ button {
 
 /* ---------------------------- 本机信息卡 ---------------------------- */
 
+/* 本机卡：热血漫画头图（墨黑底 + 速度线 + 网点 + 血色斜切） */
 .self-card {
   position: relative;
   overflow: hidden;
   border-radius: 16px;
-  padding: 18px 20px;
+  padding: 20px 22px;
   color: #fff;
-  background: linear-gradient(120deg, #2f6bff 0%, #5b53ff 55%, #7a49ff 100%);
-  box-shadow: 0 10px 26px rgba(56, 84, 200, 0.24);
+  background:
+    radial-gradient(120% 160% at 88% 120%, rgba(225, 29, 42, 0.85) 0%, rgba(122, 12, 20, 0.35) 38%, rgba(18, 12, 13, 0) 66%),
+    linear-gradient(118deg, #17100f 0%, #221213 46%, #2b0d10 100%);
+  box-shadow: 0 12px 30px rgba(96, 10, 18, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.05);
   display: flex;
   align-items: center;
   gap: 18px;
   margin-bottom: 20px;
 }
 
-.self-card::after {
-  content: '';
+/* 放射速度线：低透明度，缓慢转动，制造「动起来」的错觉 */
+.manga-speed {
   position: absolute;
-  right: -40px;
-  top: -70px;
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.12);
+  inset: -60% -20%;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg at 84% 46%,
+    rgba(255, 86, 86, 0.15) 0deg 0.9deg,
+    rgba(255, 86, 86, 0) 0.9deg 3.4deg
+  );
+  animation: speedSpin 38s linear infinite;
+  opacity: 0.9;
 }
 
-.self-card::before {
-  content: '';
+@keyframes speedSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 网点：漫画印刷的调子 */
+.manga-dots {
   position: absolute;
-  right: 90px;
-  bottom: -80px;
-  width: 150px;
-  height: 150px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.08);
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.3) 1px, transparent 1.15px);
+  background-size: 7px 7px;
+  -webkit-mask-image: linear-gradient(100deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.15) 46%, rgba(0, 0, 0, 0) 70%);
+  mask-image: linear-gradient(100deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.15) 46%, rgba(0, 0, 0, 0) 70%);
+  opacity: 0.6;
+}
+
+/* 右上角斜切血色块 + 一道高光刃 */
+.manga-slash {
+  position: absolute;
+  right: -46px;
+  top: -60px;
+  width: 190px;
+  height: 250px;
+  pointer-events: none;
+  transform: skewX(-16deg);
+  background: linear-gradient(160deg, rgba(255, 72, 72, 0.5), rgba(255, 72, 72, 0) 72%);
+}
+
+.manga-blade {
+  position: absolute;
+  right: 84px;
+  top: -14px;
+  width: 2px;
+  height: 190px;
+  pointer-events: none;
+  transform: rotate(26deg);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0));
+}
+
+.self-card .self-main {
+  position: relative;
+  z-index: 2;
+}
+
+.self-card .self-tag {
+  font-size: 10.5px;
+  letter-spacing: 2.4px;
+  text-transform: uppercase;
+  color: #ff8a8a;
+  opacity: 1;
+}
+
+.self-name {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: 0.2px;
+  font-style: italic;
+  margin: 6px 0 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 14px rgba(225, 29, 42, 0.45);
+}
+
+/* 名字下面那道血色下划线，斜的 */
+.self-underline {
+  display: block;
+  width: 54px;
+  height: 3px;
+  margin-top: -3px;
+  background: linear-gradient(90deg, #ff2d3f, rgba(255, 45, 63, 0));
+  transform: skewX(-24deg);
+}
+
+.self-card .self-meta {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.78);
+  opacity: 1;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.self-card .self-actions {
+  position: relative;
+  z-index: 2;
 }
 
 .self-main {
@@ -271,31 +373,6 @@ button {
   min-width: 0;
   position: relative;
   z-index: 1;
-}
-
-.self-tag {
-  font-size: 11px;
-  opacity: 0.78;
-  letter-spacing: 1.5px;
-  text-transform: uppercase;
-}
-
-.self-name {
-  font-size: 19px;
-  font-weight: 650;
-  margin: 5px 0 7px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.self-meta {
-  font-size: 12px;
-  opacity: 0.86;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-variant-numeric: tabular-nums;
 }
 
 .self-actions {
@@ -336,7 +413,7 @@ button {
 .ghost-btn.on-light:hover {
   background: #f6f9ff;
   color: var(--text);
-  border-color: #cfdcff;
+  border-color: #f6c9cd;
 }
 
 /* ------------------------------ 设备 ------------------------------ */
@@ -384,7 +461,7 @@ button {
 }
 
 .peer-card:hover {
-  border-color: #d3ddf5;
+  border-color: #f0cdd0;
   box-shadow: var(--shadow-md);
   transform: translateY(-1px);
 }
@@ -442,7 +519,7 @@ button {
 
 .dropzone {
   margin-top: 16px;
-  border: 1.5px dashed #ccd7ec;
+  border: 1.5px dashed #e3cdcf;
   background: #fbfcfe;
   border-radius: var(--radius);
   padding: 30px 20px;
@@ -452,8 +529,8 @@ button {
 }
 
 .dropzone:hover {
-  border-color: #a9c0f0;
-  background: #f8faff;
+  border-color: #f0a9b0;
+  background: #fdf5f5;
 }
 
 .dropzone.active {
@@ -509,8 +586,8 @@ button {
   height: 54px;
   margin: 0 auto;
   border-radius: 16px;
-  background: #eef1f8;
-  color: #a3adc2;
+  background: #f7eef0;
+  color: #b09a9d;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -594,7 +671,7 @@ button {
 .t-fill {
   height: 100%;
   border-radius: 3px;
-  background: linear-gradient(90deg, #2f6bff, #6a4bff);
+  background: linear-gradient(90deg, #e11d2a, #ff7a18);
   transition: width 0.22s ease;
 }
 
@@ -636,7 +713,7 @@ button {
 }
 
 .t-btn:hover {
-  border-color: #c9d4ea;
+  border-color: #e6c9cb;
   color: var(--accent);
 }
 
@@ -709,7 +786,7 @@ button {
 }
 
 .mini-btn:hover {
-  border-color: #c9d4ea;
+  border-color: #e6c9cb;
   color: var(--accent);
 }
 
@@ -834,7 +911,7 @@ button {
 
 .qr-url {
   margin-top: 12px;
-  background: #f6f8fd;
+  background: #faf4f4;
   border-radius: 10px;
   padding: 9px 12px;
   font-size: 12px;
@@ -879,14 +956,14 @@ button {
 }
 
 .btn:hover {
-  border-color: #c9d4ea;
+  border-color: #e6c9cb;
 }
 
 .btn.primary {
   border: none;
-  background: linear-gradient(135deg, #2f6bff, #5b53ff);
+  background: linear-gradient(135deg, #e11d2a, #ff5a1f);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(47, 107, 255, 0.3);
+  box-shadow: 0 6px 16px rgba(225, 29, 42, 0.32);
 }
 
 .btn.primary:hover {
@@ -902,7 +979,7 @@ button {
   display: flex;
   align-items: center;
   gap: 11px;
-  background: #f7f9fe;
+  background: #fdf5f5;
   border-radius: 12px;
   padding: 11px 13px;
   margin-bottom: 12px;
@@ -912,7 +989,7 @@ button {
   width: 36px;
   height: 36px;
   border-radius: 10px;
-  background: linear-gradient(135deg, #2f6bff, #6a4bff);
+  background: linear-gradient(135deg, #e11d2a, #ff7a18);
   color: #fff;
   display: flex;
   align-items: center;
@@ -1018,8 +1095,8 @@ button {
 }
 
 .pair-code-block {
-  background: linear-gradient(135deg, #f4f7ff, #f7f4ff);
-  border: 1px solid #e4ebfb;
+  background: linear-gradient(135deg, #fdf3f4, #fff6f0);
+  border: 1px solid #f6dcde;
   border-radius: 12px;
   padding: 11px 13px;
   margin-bottom: 10px;
@@ -1057,7 +1134,7 @@ button {
 
 .panel-note {
   font-size: 11.5px;
-  color: #9aa4b8;
+  color: #a2979a;
 }
 
 .pair-empty {
@@ -1145,7 +1222,7 @@ button {
 .perm-chip {
   border: 1px solid var(--line);
   background: #fff;
-  color: #9aa4b8;
+  color: #a2979a;
   font-size: 11px;
   padding: 3px 8px;
   border-radius: 7px;
@@ -1154,7 +1231,7 @@ button {
 
 .perm-chip.on {
   background: var(--accent-soft);
-  border-color: #cfdcff;
+  border-color: #f6c9cd;
   color: var(--accent);
   font-weight: 600;
 }
@@ -1183,8 +1260,8 @@ button {
 
 .pair-verify {
   margin-top: 14px;
-  background: linear-gradient(135deg, #f4f7ff, #f7f4ff);
-  border: 1px solid #e4ebfb;
+  background: linear-gradient(135deg, #fdf3f4, #fff6f0);
+  border: 1px solid #f6dcde;
   border-radius: 13px;
   padding: 14px;
   text-align: center;
@@ -1245,7 +1322,7 @@ button {
 
 .kpi-foot {
   font-size: 11px;
-  color: #9aa4b8;
+  color: #a2979a;
 }
 
 .two-col {
@@ -1287,7 +1364,7 @@ button {
 
 .day-value {
   font-size: 9.5px;
-  color: #9aa4b8;
+  color: #a2979a;
   height: 12px;
   white-space: nowrap;
   transform: scale(0.92);
@@ -1305,7 +1382,7 @@ button {
 
 .day-fill {
   width: 100%;
-  background: linear-gradient(180deg, #5b8bff, #2f6bff);
+  background: linear-gradient(180deg, #ff5f6d, #e11d2a);
   border-radius: 5px 5px 0 0;
   transition: height 0.3s ease;
 }
@@ -1343,7 +1420,7 @@ button {
 
 .kind-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2f6bff, #6a4bff);
+  background: linear-gradient(90deg, #e11d2a, #ff7a18);
   border-radius: 4px;
   transition: width 0.3s ease;
 }
@@ -1377,7 +1454,7 @@ button {
 .top-rank {
   font-size: 11px;
   font-weight: 700;
-  color: #b3bacb;
+  color: #b6a8ab;
   font-variant-numeric: tabular-nums;
 }
 
@@ -1465,7 +1542,7 @@ button {
 }
 
 .mini-btn.primary:hover {
-  background: #2a5fe6;
+  background: #c1101d;
   color: #fff;
 }
 
@@ -1576,8 +1653,8 @@ button {
   overflow: hidden;
   color: #dbe6ff;
   background:
-    radial-gradient(110% 130% at 8% 0%, #1b2c62 0%, #0e1836 46%, #0a1128 100%);
-  border-bottom: 1px solid rgba(88, 130, 255, 0.26);
+    radial-gradient(110% 130% at 8% 0%, #3a1116 0%, #1a1012 46%, #120b0d 100%);
+  border-bottom: 1px solid rgba(225, 29, 42, 0.34);
 }
 
 .qr-hero-grid {
@@ -1585,8 +1662,8 @@ button {
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(rgba(120, 160, 255, 0.075) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(120, 160, 255, 0.075) 1px, transparent 1px);
+    linear-gradient(rgba(255, 120, 120, 0.08) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 120, 120, 0.08) 1px, transparent 1px);
   background-size: 26px 26px;
   -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95), rgba(0, 0, 0, 0.18));
   mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95), rgba(0, 0, 0, 0.18));
@@ -1599,7 +1676,7 @@ button {
   width: 240px;
   height: 200px;
   pointer-events: none;
-  background: radial-gradient(circle, rgba(74, 124, 255, 0.38) 0%, rgba(74, 124, 255, 0) 68%);
+  background: radial-gradient(circle, rgba(225, 29, 42, 0.5) 0%, rgba(225, 29, 42, 0) 68%);
 }
 
 .qr-hero-top {
@@ -1618,9 +1695,9 @@ button {
   letter-spacing: 0.04em;
   padding: 4px 9px;
   border-radius: 999px;
-  color: #a9c6ff;
-  border: 1px solid rgba(120, 170, 255, 0.34);
-  background: rgba(60, 110, 255, 0.16);
+  color: #ffb3b8;
+  border: 1px solid rgba(255, 120, 130, 0.36);
+  background: rgba(225, 29, 42, 0.18);
 }
 
 .live-dot {
@@ -1641,7 +1718,7 @@ button {
 .qr-hero-host {
   font-size: 10.5px;
   letter-spacing: 0.06em;
-  color: rgba(170, 195, 240, 0.72);
+  color: rgba(255, 175, 178, 0.7);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   white-space: nowrap;
   overflow: hidden;
@@ -1663,15 +1740,15 @@ button {
   padding: 5px 10px;
   font-size: 11.5px;
   border-radius: 9px;
-  color: #d3e1ff;
-  border: 1px solid rgba(130, 170, 255, 0.3);
+  color: #ffd9da;
+  border: 1px solid rgba(255, 130, 140, 0.32);
   background: rgba(255, 255, 255, 0.05);
   white-space: nowrap;
 }
 
 .qr-node.ghost {
   border-style: dashed;
-  color: rgba(190, 208, 245, 0.72);
+  color: rgba(255, 190, 193, 0.68);
 }
 
 .qr-wire {
@@ -1689,8 +1766,8 @@ button {
   height: 1px;
   background-image: linear-gradient(
     90deg,
-    rgba(120, 170, 255, 0.16) 0 6px,
-    rgba(140, 195, 255, 0.6) 6px 10px
+    rgba(255, 120, 130, 0.18) 0 6px,
+    rgba(255, 150, 150, 0.62) 6px 10px
   );
   background-size: 14px 1px;
   animation: wireFlow 1.1s linear infinite;
@@ -1710,8 +1787,8 @@ button {
   height: 6px;
   margin-top: -3px;
   border-radius: 50%;
-  background: #8ec0ff;
-  box-shadow: 0 0 10px 2px rgba(96, 155, 255, 0.75);
+  background: #ff8f8f;
+  box-shadow: 0 0 10px 2px rgba(255, 70, 70, 0.8);
   animation: packRun 2.4s linear infinite;
 }
 
@@ -1737,7 +1814,7 @@ button {
   gap: 14px;
   margin-top: 11px;
   font-size: 10.5px;
-  color: rgba(174, 196, 238, 0.72);
+  color: rgba(255, 186, 189, 0.72);
 }
 
 .qr-hero-foot span {
@@ -1749,8 +1826,8 @@ button {
 /* 二维码 HUD 边框 */
 .qr-frame.hud {
   position: relative;
-  border-color: #d8e3ff;
-  box-shadow: 0 0 0 1px rgba(47, 107, 255, 0.07), 0 10px 26px rgba(47, 107, 255, 0.1);
+  border-color: #f6d5d8;
+  box-shadow: 0 0 0 1px rgba(225, 29, 42, 0.08), 0 10px 26px rgba(225, 29, 42, 0.12);
   overflow: hidden;
 }
 
@@ -1806,9 +1883,9 @@ button {
   pointer-events: none;
   background: linear-gradient(
     180deg,
-    rgba(47, 107, 255, 0) 0%,
-    rgba(47, 107, 255, 0.14) 55%,
-    rgba(47, 107, 255, 0) 100%
+    rgba(225, 29, 42, 0) 0%,
+    rgba(225, 29, 42, 0.13) 55%,
+    rgba(225, 29, 42, 0) 100%
   );
   animation: qrScan 3.4s ease-in-out infinite;
 }

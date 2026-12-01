@@ -1,8 +1,8 @@
 {
   "name": "flashdrop",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
-  "description": "闪传 FlashDrop —— 局域网零安装文件互传（Electron + React + TypeScript）",
+  "description": "闪传 FlashDrop —— 局域网零安装文件互传（Electron + React + TypeScript），带设备绑定与传输统计",
   "author": "FlashDrop",
   "main": "dist-electron/main.js",
   "scripts": {

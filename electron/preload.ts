@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppState, IncomingRequest, Peer, Settings } from '../src/shared/types'
+import type { AppState, IncomingRequest, PairedDevice, PairRequest, Peer, Settings } from '../src/shared/types'
 
 /**
  * 渲染进程唯一的能力入口。界面不直接碰 Node，
@@ -15,6 +15,14 @@ const api = {
 
   answerIncoming: (id: string, accept: boolean): Promise<void> =>
     ipcRenderer.invoke('incoming:answer', id, accept),
+
+  /* --------------------------- 绑定（配对） --------------------------- */
+  answerPair: (id: string, accept: boolean): Promise<void> => ipcRenderer.invoke('pair:answer', id, accept),
+  refreshPair: (): Promise<{ url: string; code: string; expiresAt: number }> => ipcRenderer.invoke('pair:refresh'),
+  revokePaired: (id: string): Promise<void> => ipcRenderer.invoke('pair:revoke', id),
+  setPairedPermission: (id: string, patch: Partial<Pick<PairedDevice, 'allowUpload' | 'allowDownload'>>): Promise<void> =>
+    ipcRenderer.invoke('pair:permission', id, patch),
+  clearHistory: (): Promise<void> => ipcRenderer.invoke('history:clear'),
 
   cancelTransfer: (id: string): Promise<void> => ipcRenderer.invoke('transfer:cancel', id),
   retryTransfer: (id: string): Promise<void> => ipcRenderer.invoke('transfer:retry', id),
@@ -49,6 +57,11 @@ const api = {
     const handler = (_e: unknown, req: IncomingRequest) => cb(req)
     ipcRenderer.on('incoming', handler)
     return () => ipcRenderer.removeListener('incoming', handler)
+  },
+  onPair: (cb: (req: PairRequest) => void) => {
+    const handler = (_e: unknown, req: PairRequest) => cb(req)
+    ipcRenderer.on('pair', handler)
+    return () => ipcRenderer.removeListener('pair', handler)
   },
   onToast: (cb: (payload: { text: string; kind: 'ok' | 'error' }) => void) => {
     const handler = (_e: unknown, payload: { text: string; kind: 'ok' | 'error' }) => cb(payload)

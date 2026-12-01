@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import type { AppState, IncomingRequest, Peer } from './shared/types'
+import type { AppState, IncomingRequest, PairRequest, Peer } from './shared/types'
 import { TitleBar } from './components/TitleBar'
 import { DevicesView } from './components/DevicesView'
 import { TransfersView } from './components/TransfersView'
+import { StatsView } from './components/StatsView'
 import { SettingsView } from './components/SettingsView'
 import { QrPanel } from './components/QrPanel'
 import { IncomingDialog } from './components/IncomingDialog'
+import { PairDialog } from './components/PairDialog'
 import { TargetPicker } from './components/TargetPicker'
-import { IconDevices, IconSettings, IconTransfer } from './components/icons'
+import { IconChart, IconDevices, IconSettings, IconTransfer } from './components/icons'
 
-type Tab = 'devices' | 'transfers' | 'settings'
+type Tab = 'devices' | 'transfers' | 'stats' | 'settings'
 
 interface Toast {
   id: number
@@ -22,6 +24,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>('devices')
   const [qrOpen, setQrOpen] = useState(false)
   const [incoming, setIncoming] = useState<IncomingRequest | null>(null)
+  const [pairReq, setPairReq] = useState<PairRequest | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
   const [dragging, setDragging] = useState(false)
   const [pendingPaths, setPendingPaths] = useState<string[] | null>(null)
@@ -39,6 +42,7 @@ export default function App() {
     const offs = [
       api.onState(setState),
       api.onIncoming((request) => setIncoming(request)),
+      api.onPair((request) => setPairReq(request)),
       api.onToast(({ text, kind }) => toast(text, kind)),
     ]
     return () => offs.forEach((off) => off())
@@ -81,6 +85,13 @@ export default function App() {
     await api.answerIncoming(incoming.id, accept)
     if (!accept) toast('已拒绝这次传输')
     setIncoming(null)
+  }
+
+  const answerPair = async (accept: boolean) => {
+    if (!pairReq) return
+    await api.answerPair(pairReq.id, accept)
+    toast(accept ? `${pairReq.deviceName} 已绑定` : '已拒绝这次接入', accept ? 'ok' : 'error')
+    setPairReq(null)
   }
 
   const activeCount =
@@ -132,6 +143,10 @@ export default function App() {
             <span>传输</span>
             {activeCount > 0 && <span className="rail-badge">{activeCount}</span>}
           </button>
+          <button className={`rail-item${tab === 'stats' ? ' active' : ''}`} onClick={() => setTab('stats')}>
+            <IconChart size={20} />
+            <span>统计</span>
+          </button>
           <button
             className={`rail-item${tab === 'settings' ? ' active' : ''}`}
             onClick={() => setTab('settings')}
@@ -140,7 +155,7 @@ export default function App() {
             <span>设置</span>
           </button>
           <div className="rail-foot">
-            v1.0.0
+            v1.1.0
             <br />
             本机直连
           </div>
@@ -166,6 +181,7 @@ export default function App() {
               onReveal={(path) => api.revealFile(path)}
             />
           )}
+          {tab === 'stats' && <StatsView state={state} onClear={() => api.clearHistory()} />}
           {tab === 'settings' && (
             <SettingsView
               settings={state.settings}
@@ -193,10 +209,17 @@ export default function App() {
             toast('地址已复制')
           }}
           onRemoveShare={(id) => api.removeShare(id)}
+          onRefreshPair={async () => {
+            await api.refreshPair()
+            toast('已换一组配对码，旧码立即失效')
+          }}
+          onRevoke={(id) => api.revokePaired(id)}
+          onPermission={(id, patch) => api.setPairedPermission(id, patch)}
         />
       )}
 
       {incoming && <IncomingDialog request={incoming} onAnswer={answerIncoming} />}
+      {pairReq && <PairDialog request={pairReq} onAnswer={answerPair} />}
 
       {pendingPaths && (
         <TargetPicker

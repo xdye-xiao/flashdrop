@@ -42,6 +42,37 @@ export interface TransferItem {
   batchId?: string
 }
 
+/* --------------------------- 绑定（配对） --------------------------- */
+
+/**
+ * 一台已绑定的手机。token 是长期凭证，只留在主进程里，
+ * 下发给界面时会剥掉，避免渲染进程拿得到就能冒充。
+ */
+export interface PairedDevice {
+  id: string
+  /** 手机自己上报的名字，例如「iPhone · Safari」 */
+  name: string
+  /** ios | android | desktop */
+  platform: string
+  ip: string
+  pairedAt: number
+  lastSeen: number
+  allowUpload: boolean
+  allowDownload: boolean
+  /** 主进程专用：长期访问凭证 */
+  token?: string
+}
+
+/** 一台手机请求接入，需要用户在界面上点允许 */
+export interface PairRequest {
+  id: string
+  deviceName: string
+  platform: string
+  ip: string
+  /** 6 位确认码，让用户核对手机上显示的是不是同一串 */
+  code: string
+}
+
 export interface Settings {
   deviceName: string
   downloadDir: string
@@ -52,6 +83,10 @@ export interface Settings {
   port: number
   /** UDP 发现端口 */
   discoveryPort: number
+  /** 出站限速，单位 KB/s；0 表示不限速 */
+  speedLimit: number
+  /** 是否要求手机先配对才能访问（关掉则退回旧的开放模式） */
+  requirePairing: boolean
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */
@@ -79,14 +114,65 @@ export interface SelfInfo {
   platform: Platform
 }
 
+/* ----------------------------- 历史与统计 ----------------------------- */
+
+export interface HistoryEntry {
+  id: string
+  direction: Direction
+  peerName: string
+  fileName: string
+  size: number
+  status: TransferStatus
+  startedAt: number
+  endedAt: number
+  source: 'peer' | 'mobile'
+  /** 平均速度，字节/秒 */
+  avgSpeed: number
+}
+
+export interface FileKindStat {
+  kind: string
+  count: number
+  bytes: number
+}
+
+export interface DayStat {
+  day: string
+  count: number
+  bytes: number
+}
+
+export interface Stats {
+  totalCount: number
+  totalBytes: number
+  todayCount: number
+  todayBytes: number
+  sentBytes: number
+  receivedBytes: number
+  successRate: number
+  avgSpeed: number
+  byKind: FileKindStat[]
+  byDay: DayStat[]
+  topFiles: HistoryEntry[]
+}
+
 export interface AppState {
   self: SelfInfo
   settings: Settings
   peers: Peer[]
   transfers: TransferItem[]
   shares: MobileShare[]
-  /** 手机端地址，用于生成二维码 */
+  /** 已绑定的手机 */
+  paired: PairedDevice[]
+  stats: Stats
+  /** 手机端地址，用于生成二维码（已内嵌一次性配对令牌） */
   mobileUrl: string
   /** 手机端地址的二维码（data URL） */
   qr: string
+  /** 配对码有效期截止时间戳，0 表示当前没有有效配对码 */
+  pairExpiresAt: number
+  /** 6 位数字配对码，扫码失败时可以手输 */
+  pairCode: string
+  /** 当前正在等待用户授权的手机接入请求 */
+  pairRequest: PairRequest | null
 }

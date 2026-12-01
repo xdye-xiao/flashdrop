@@ -1,21 +1,50 @@
+import { useEffect, useState } from 'react'
 import type { AppState } from '../shared/types'
 import { formatSize } from '../lib/format'
-import { IconCopy, IconPhone } from './icons'
+import { IconCopy, IconLock, IconPhone, IconRefresh, IconShield } from './icons'
 
 interface Props {
   state: AppState
   onClose: () => void
   onCopy: (text: string) => void
   onRemoveShare: (id: string) => void
+  onRefreshPair: () => void
+  onRevoke: (id: string) => void
+  onPermission: (id: string, patch: { allowUpload?: boolean; allowDownload?: boolean }) => void
 }
 
-export function QrPanel({ state, onClose, onCopy, onRemoveShare }: Props) {
+const PLATFORM_LABEL: Record<string, string> = {
+  ios: 'iOS',
+  android: 'Android',
+  desktop: '桌面浏览器',
+  mobile: '手机',
+}
+
+function since(ts: number): string {
+  const diff = Date.now() - ts
+  if (diff < 60000) return '刚刚活跃'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`
+  return `${Math.floor(diff / 86400000)} 天前`
+}
+
+export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, onRevoke, onPermission }: Props) {
+  const [, force] = useState(0)
+
+  // 让「刚刚活跃 / 剩余时间」这类相对时间自己走起来
+  useEffect(() => {
+    const timer = setInterval(() => force((v) => v + 1), 30000)
+    return () => clearInterval(timer)
+  }, [])
+
+  const baseUrl = state.mobileUrl.split('?')[0]
+
   return (
     <div className="modal-mask" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
+      <div className="modal modal-wide" onClick={(e) => e.stopPropagation()}>
         <div className="modal-head">
           <h3>
-            <IconPhone size={15} /> 用手机扫码传文件
+            <IconPhone size={15} /> 绑定手机
           </h3>
           <button className="modal-close" onClick={onClose}>
             ✕
@@ -23,41 +52,101 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare }: Props) {
         </div>
 
         <div className="modal-body">
-          <div className="qr-frame">
-            {state.qr ? <img src={state.qr} alt="手机访问二维码" /> : <div style={{ height: 196 }} />}
-          </div>
-          <div className="qr-url">
-            <span>{state.mobileUrl}</span>
-            <button
-              className="modal-close"
-              title="复制地址"
-              onClick={() => onCopy(state.mobileUrl)}
-              style={{ width: 24, height: 24 }}
-            >
-              <IconCopy size={13} />
-            </button>
+          <div className="qr-top">
+            <div className="qr-frame">
+              {state.qr ? <img src={state.qr} alt="手机访问二维码" /> : <div style={{ height: 176 }} />}
+            </div>
+
+            <div className="qr-side">
+              <div className="pair-code-block">
+                <div className="pair-code-label">配对码（扫不出码就手输这 6 位）</div>
+                <div className="pair-code-row">
+                  <span className="pair-code">{state.pairCode || '------'}</span>
+                  <button className="mini-btn" title="换一组配对码" onClick={onRefreshPair}>
+                    <IconRefresh size={13} /> 换一组
+                  </button>
+                </div>
+              </div>
+
+              <div className="qr-url">
+                <span>{baseUrl}</span>
+                <button
+                  className="modal-close"
+                  title="复制地址"
+                  onClick={() => onCopy(baseUrl)}
+                  style={{ width: 24, height: 24 }}
+                >
+                  <IconCopy size={13} />
+                </button>
+              </div>
+
+              <ol className="steps">
+                <li>手机和电脑连同一个 Wi-Fi</li>
+                <li>用相机或微信扫上面的二维码</li>
+                <li>电脑上点「允许接入」完成绑定</li>
+              </ol>
+            </div>
           </div>
 
-          <ol className="steps">
-            <li>手机和电脑连同一个 Wi-Fi</li>
-            <li>用相机或微信扫上面的二维码</li>
-            <li>网页里选文件，直接就传到电脑了</li>
-          </ol>
+          {/* ---------------- 已绑定设备 ---------------- */}
+          <div className="panel-head">
+            <span className="section-title">
+              <IconShield size={14} /> 已绑定的手机（{state.paired.length}）
+            </span>
+            {state.paired.length > 0 && <span className="panel-note">解绑后该手机立刻失去全部权限</span>}
+          </div>
 
+          {state.paired.length === 0 ? (
+            <div className="pair-empty">
+              <IconLock size={16} />
+              <span>还没有手机绑定。扫码只是打开网页，必须在这里允许一次才算真正连上。</span>
+            </div>
+          ) : (
+            <div className="paired-list">
+              {state.paired.map((device) => (
+                <div className="paired-row" key={device.id}>
+                  <div className="paired-avatar">
+                    <IconPhone size={15} />
+                  </div>
+                  <div className="paired-main">
+                    <div className="paired-name">
+                      {device.name}
+                      <span className="paired-tag">{PLATFORM_LABEL[device.platform] || device.platform}</span>
+                    </div>
+                    <div className="paired-meta">
+                      {device.ip} · {since(device.lastSeen)}
+                    </div>
+                  </div>
+                  <div className="paired-perms">
+                    <button
+                      className={`perm-chip${device.allowUpload ? ' on' : ''}`}
+                      onClick={() => onPermission(device.id, { allowUpload: !device.allowUpload })}
+                      title="关掉后这台手机不能往电脑传文件"
+                    >
+                      上传
+                    </button>
+                    <button
+                      className={`perm-chip${device.allowDownload ? ' on' : ''}`}
+                      onClick={() => onPermission(device.id, { allowDownload: !device.allowDownload })}
+                      title="关掉后这台手机看不到电脑分享的文件"
+                    >
+                      下载
+                    </button>
+                  </div>
+                  <button className="link-btn danger" onClick={() => onRevoke(device.id)}>
+                    解绑
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* ---------------- 已分享文件 ---------------- */}
           {state.shares.length > 0 && (
-            <div style={{ marginTop: 14 }}>
-              <div
-                style={{
-                  fontSize: 12,
-                  fontWeight: 600,
-                  color: '#48526b',
-                  marginBottom: 7,
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <span>已分享给手机（{state.shares.length}）</span>
-                <span style={{ fontWeight: 400, color: '#9aa4b8' }}>手机上点「下载」即可取走</span>
+            <div style={{ marginTop: 16 }}>
+              <div className="panel-head">
+                <span className="section-title">电脑发到手机的文件（{state.shares.length}）</span>
+                <span className="panel-note">手机上点「下载」即可取走</span>
               </div>
               <div className="file-preview">
                 {state.shares.map((file) => (
@@ -78,12 +167,6 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare }: Props) {
               </div>
             </div>
           )}
-        </div>
-
-        <div className="modal-actions">
-          <button className="btn" onClick={onClose}>
-            关闭
-          </button>
         </div>
       </div>
     </div>

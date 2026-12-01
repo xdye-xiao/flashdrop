@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import crypto from 'node:crypto'
 import {
   app,
   BrowserWindow,
@@ -14,16 +15,18 @@ import {
 } from 'electron'
 import QRCode from 'qrcode'
 import { Store } from './store'
+import { History } from './history'
 import { Discovery, primaryAddress } from './discovery'
 import { LanServer, type SharedFile } from './server'
-import { Transfers, retrySend, sendFiles, newId } from './transfer'
-import type { AppState, IncomingRequest, Peer, Settings } from '../src/shared/types'
+import { Transfers, retrySend, sendFiles, setSpeedLimit, newId } from './transfer'
+import type { AppState, IncomingRequest, PairRequest, Peer, Settings } from '../src/shared/types'
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL)
 
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let store: Store
+let history: History
 let discovery: Discovery
 let server: LanServer
 let transfers: Transfers
@@ -32,6 +35,12 @@ let transfers: Transfers
 const shares = new Map<string, SharedFile>()
 /** 等待用户在界面上点「接收 / 拒绝」的请求 */
 const pendingIncoming = new Map<string, (accept: boolean) => void>()
+/** 等待用户在界面上点「允许接入 / 拒绝」的手机配对请求 */
+const pendingPair = new Map<string, (accept: boolean) => void>()
+
+/** 当前有效的配对凭证：二维码里带 token，屏幕上另显示 6 位 code 供手输 */
+let pairSession = { token: '', code: '', expiresAt: 0 }
+let activePairRequest: PairRequest | null = null
 
 let mobileUrl = ''
 let qrDataUrl = ''
@@ -90,8 +99,29 @@ function snapshot(): AppState {
       size: f.size,
       createdAt: 0,
     })),
+    paired: store?.pairedForUi() || [],
+    stats: history?.stats(7) || emptyStats(),
     mobileUrl,
     qr: qrDataUrl,
+    pairCode: pairSession.expiresAt > Date.now() ? pairSession.code : '',
+    pairExpiresAt: pairSession.expiresAt > Date.now() ? pairSession.expiresAt : 0,
+    pairRequest: activePairRequest,
+  }
+}
+
+function emptyStats(): AppState['stats'] {
+  return {
+    totalCount: 0,
+    totalBytes: 0,
+    todayCount: 0,
+    todayBytes: 0,
+    sentBytes: 0,
+    receivedBytes: 0,
+    successRate: 0,
+    avgSpeed: 0,
+    byKind: [],
+    byDay: [],
+    topFiles: [],
   }
 }
 
@@ -105,6 +135,131 @@ function pushState() {
 
 function toast(text: string, kind: 'ok' | 'error' = 'ok') {
   win?.webContents.send('toast', { text, kind })
+}
+
+/**
+ * 把已经结束的传输写进历史。
+ * 传输列表只在内存里，关掉软件就没；历史落盘，统计面板要读它。
+ */
+function recordHistory() {
+  for (const item of transfers.list()) {
+    if (item.status !== 'done' && item.status !== 'failed' && item.status !== 'canceled') continue
+    if (history.has(item.id)) continue
+    const endedAt = item.endedAt || Date.now()
+    const seconds = Math.max(1, (endedAt - item.startedAt) / 1000)
+    history.record({
+      id: item.id,
+      direction: item.direction,
+      peerName: item.peerName,
+      fileName: item.fileName,
+      size: item.size,
+      status: item.status,
+      startedAt: item.startedAt,
+      endedAt,
+      source: item.source,
+      avgSpeed: Math.round(item.size / seconds),
+    })
+  }
+}
+
+/* ---------------------------- 绑定（配对） ---------------------------- */
+
+/**
+ * 换一张新的配对凭证。
+ * 二维码里带 token，屏幕上另显示 6 位 code——手机摄像头不好使时可以手输。
+ * 一旦有手机成功接入就立刻换新，避免一张截图被反复使用。
+ */
+function rotatePair() {
+  pairSession = {
+    token: crypto.randomBytes(16).toString('hex'),
+    code: String(crypto.randomInt(100000, 1000000)),
+    expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+  }
+  computeMobileUrl()
+}
+
+function askPair(request: PairRequest): Promise<boolean> {
+  const target = win
+  if (!target) return Promise.resolve(false)
+
+  return new Promise<boolean>((resolve) => {
+    const settle = (accept: boolean) => {
+      if (!pendingPair.has(request.id)) return
+      pendingPair.delete(request.id)
+      clearTimeout(timer)
+      resolve(accept)
+    }
+    const timer = setTimeout(() => settle(false), 60000)
+    pendingPair.set(request.id, settle)
+
+    if (target.isMinimized()) target.restore()
+    target.show()
+    target.focus()
+    target.webContents.send('pair', request)
+  })
+}
+
+async function requestPair(input: {
+  token?: string
+  code?: string
+  deviceName?: string
+  platform?: string
+  ip: string
+}): Promise<{ ok: boolean; error?: string; token?: string; deviceId?: string; name?: string }> {
+  const now = Date.now()
+  const providedToken = (input.token || '').trim()
+  const providedCode = (input.code || '').trim()
+  const valid =
+    now < pairSession.expiresAt &&
+    ((providedToken && providedToken === pairSession.token) || (providedCode && providedCode === pairSession.code))
+
+  if (!valid) {
+    return { ok: false, error: '配对码无效或已过期，请在电脑上刷新二维码' }
+  }
+
+  const deviceName = input.deviceName || '未命名手机'
+  const platform = input.platform || 'mobile'
+
+  // 同一台手机重复扫码：复用原来的绑定，不再新增一条记录
+  const existing = store.paired.find((d) => d.name === deviceName && d.ip === input.ip)
+  if (existing) {
+    rotatePair()
+    store.touchPaired(existing.token || '', input.ip)
+    pushState()
+    return { ok: true, token: existing.token, deviceId: existing.id, name: existing.name }
+  }
+
+  const request: PairRequest = {
+    id: newId(),
+    deviceName,
+    platform,
+    ip: input.ip,
+    code: pairSession.code,
+  }
+  activePairRequest = request
+  pushState()
+  const accepted = await askPair(request)
+  activePairRequest = null
+
+  if (!accepted) {
+    pushState()
+    return { ok: false, error: '电脑端拒绝了这次接入' }
+  }
+
+  const device = store.addPaired({
+    name: deviceName,
+    platform,
+    ip: input.ip,
+    pairedAt: Date.now(),
+    lastSeen: Date.now(),
+    allowUpload: true,
+    allowDownload: true,
+  })
+  rotatePair()
+  pushState()
+  toast(`${deviceName} 已绑定`)
+  if (store.settings.notify) notify('新设备已绑定', `${deviceName} 现在可以和你互传文件了`)
+  return { ok: true, token: device.token, deviceId: device.id, name: device.name }
 }
 
 /* ---------------------------- 接收确认 ---------------------------- */
@@ -135,7 +290,9 @@ function askIncoming(request: IncomingRequest): Promise<boolean> {
 
 function computeMobileUrl() {
   const ip = primaryAddress()
-  mobileUrl = `http://${ip}:${server.port}/`
+  const base = `http://${ip}:${server.port}/`
+  // 二维码带上一次性配对令牌，手机扫到就直接走绑定流程，不用手输
+  mobileUrl = pairSession.token ? `${base}?t=${pairSession.token}` : base
   QRCode.toDataURL(mobileUrl, {
     margin: 1,
     width: 360,
@@ -153,9 +310,14 @@ function computeMobileUrl() {
 
 async function startServices() {
   store.ensureDownloadDir()
+  history = new History()
+  setSpeedLimit(store.settings.speedLimit)
 
   transfers = new Transfers()
-  transfers.on('change', () => pushState())
+  transfers.on('change', () => {
+    recordHistory()
+    pushState()
+  })
 
   server = new LanServer({
     self: () => ({
@@ -197,13 +359,42 @@ async function startServices() {
       if (store.settings.notify) notify('收到一段文字', text.slice(0, 60))
     },
     outbox: () => [...shares.values()],
+
+    requestPair,
+    findDevice: (token) => store.findByToken(token),
+    touchDevice: (token, ip) => store.touchPaired(token, ip),
+    unpair: (token) => {
+      const device = store.findByToken(token)
+      if (device) {
+        store.removePaired(device.id)
+        pushState()
+        toast(`${device.name} 已解绑`)
+      }
+    },
+
+    beginSharedDownload: ({ id, fileName, size }) => {
+      transfers.add({
+        id,
+        direction: 'send',
+        peerName: '手机',
+        fileName,
+        size,
+        transferred: 0,
+        speed: 0,
+        status: 'active',
+        startedAt: Date.now(),
+        source: 'mobile',
+      })
+    },
+    progressSharedDownload: (id, bytes) => transfers.progress(id, bytes),
+    endSharedDownload: (id) => transfers.finish(id),
   })
 
   await server.start(store.settings.port)
   if (server.port !== store.settings.port) {
     store.update({ port: server.port })
   }
-  computeMobileUrl()
+  rotatePair()
 
   discovery = new Discovery(store.settings.discoveryPort, () => ({
     id: store.selfId,
@@ -289,6 +480,33 @@ function setupIpc() {
     pendingIncoming.get(id)?.(accept)
   })
 
+  /* --------------------------- 绑定相关 IPC --------------------------- */
+
+  ipcMain.handle('pair:answer', (_e, id: string, accept: boolean) => {
+    pendingPair.get(id)?.(accept)
+  })
+
+  ipcMain.handle('pair:refresh', () => {
+    rotatePair()
+    pushState()
+    return { url: mobileUrl, code: pairSession.code, expiresAt: pairSession.expiresAt }
+  })
+
+  ipcMain.handle('pair:revoke', (_e, id: string) => {
+    store.removePaired(id)
+    pushState()
+  })
+
+  ipcMain.handle('pair:permission', (_e, id: string, patch: { allowUpload?: boolean; allowDownload?: boolean }) => {
+    store.updatePaired(id, patch)
+    pushState()
+  })
+
+  ipcMain.handle('history:clear', () => {
+    history.clear()
+    pushState()
+  })
+
   ipcMain.handle('transfer:cancel', (_e, id: string) => {
     transfers.cancel(id)
   })
@@ -307,6 +525,7 @@ function setupIpc() {
     const before = { ...store.settings }
     const next = store.update(patch)
     if (next.deviceName !== before.deviceName) discovery.announce()
+    if (next.speedLimit !== before.speedLimit) setSpeedLimit(next.speedLimit)
     if (next.port !== before.port) {
       server.stop()
       await server.start(next.port)

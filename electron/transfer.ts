@@ -7,6 +7,17 @@ import type { TransferItem } from '../src/shared/types'
 /** 进度回调的最小间隔，避免高速传输时把主进程刷爆 */
 const PROGRESS_INTERVAL = 120
 
+/**
+ * 出站限速（字节/秒，0 表示不限）。
+ * 用「按已发送字节算应该花多少时间，超前就让读流歇一会儿」的朴素节流，
+ * 比令牌桶好理解，实测抖动也在可接受范围。
+ */
+let speedLimitBytes = 0
+
+export function setSpeedLimit(kilobytesPerSecond: number) {
+  speedLimitBytes = Math.max(0, Number(kilobytesPerSecond) || 0) * 1024
+}
+
 export interface SendTarget {
   id: string
   name: string
@@ -336,12 +347,29 @@ function sendOne(
         resolve()
       })
 
-      // 手动灌流：比 pipe 慢一点点，但能精确控制进度与取消
+      // 手动灌流：比 pipe 慢一点点，但能精确控制进度、取消与限速
       const stream = fs.createReadStream(entry.path, { start: offset })
+      const limit = speedLimitBytes
+      const limitStart = Date.now()
+      let limitedBytes = 0
+
       stream.on('data', (chunk) => {
         sent += chunk.length
         manager.progress(record.id, sent)
         if (!req.write(chunk)) stream.pause()
+
+        if (limit > 0 && !settled) {
+          limitedBytes += chunk.length
+          const shouldTake = (limitedBytes / limit) * 1000
+          const actual = Date.now() - limitStart
+          const wait = shouldTake - actual
+          if (wait > 20) {
+            stream.pause()
+            setTimeout(() => {
+              if (!settled) stream.resume()
+            }, Math.min(wait, 1500))
+          }
+        }
       })
       req.on('drain', () => stream.resume())
       stream.on('end', () => req.end())

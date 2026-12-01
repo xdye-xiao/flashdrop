@@ -3,7 +3,7 @@ import http from 'node:http'
 import path from 'node:path'
 import { newId } from './transfer'
 import { mobilePage } from './mobile-page'
-import type { IncomingRequest, Platform, Settings } from '../src/shared/types'
+import type { IncomingRequest, PairedDevice, Platform, Settings } from '../src/shared/types'
 
 export interface SharedFile {
   id: string
@@ -23,6 +23,21 @@ export interface ServerHooks {
   failReceive(id: string, message: string): void
   writeClipboard(text: string): void
   outbox(): SharedFile[]
+
+  /* --------------------------- 绑定相关 --------------------------- */
+  /** 校验手机提交的配对凭证，通过后由主进程签发长期令牌 */
+  requestPair(body: { token?: string; code?: string; deviceName?: string; platform?: string; ip: string }):
+    Promise<{ ok: boolean; error?: string; token?: string; deviceId?: string; name?: string }>
+  /** 用长期令牌反查设备 */
+  findDevice(token: string): PairedDevice | undefined
+  /** 刷新设备活跃时间 */
+  touchDevice(token: string, ip: string): void
+  /** 手机端主动解绑 */
+  unpair(token: string): void
+  /** 手机从电脑下载共享文件时的进度回调，用于统计与传输列表 */
+  beginSharedDownload(info: { id: string; fileName: string; size: number }): void
+  progressSharedDownload(id: string, bytes: number): void
+  endSharedDownload(id: string): void
 }
 
 interface SessionFile {
@@ -101,8 +116,9 @@ export class LanServer {
     const url = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`)
     const method = req.method || 'GET'
     const pathname = url.pathname
+    const remoteIp = String(req.socket.remoteAddress || '').replace('::ffff:', '')
 
-    // 手机端页面与静态信息
+    // 手机端页面与公开信息（不需要配对）
     if (method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
       return this.sendHtml(res, mobilePage())
     }
@@ -114,7 +130,11 @@ export class LanServer {
         name: self.name,
         platform: self.platform,
         allowMobile: this.hooks.settings().allowMobile,
+        requirePairing: this.hooks.settings().requirePairing,
       })
+    }
+    if (method === 'POST' && pathname === '/api/pair') {
+      return this.handlePair(req, res, remoteIp)
     }
 
     // ---------- 对端设备接口 ----------
@@ -132,21 +152,62 @@ export class LanServer {
       return this.handlePut(req, res, url, false)
     }
 
-    // ---------- 手机接口 ----------
+    /* ---------- 以下全部是手机接口，必须通过绑定校验 ---------- */
+
+    if (method === 'GET' && pathname === '/api/me') {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      return this.sendJson(res, 200, {
+        ok: true,
+        name: this.hooks.self().name,
+        device: { id: device.id, name: device.name, allowUpload: device.allowUpload, allowDownload: device.allowDownload },
+      })
+    }
+
+    if (method === 'POST' && pathname === '/api/unpair') {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      this.hooks.unpair(device.token || '')
+      return this.sendJson(res, 200, { ok: true })
+    }
+
     if (method === 'PUT' && pathname === '/api/upload') {
+      const device = this.auth(req, res, url)
+      if (!device) return
       if (!this.hooks.settings().allowMobile) {
-        return this.sendJson(res, 403, { ok: false, error: '设备已关闭手机访问' })
+        return this.sendJson(res, 403, { ok: false, error: '电脑端已关闭手机访问' })
+      }
+      if (!device.open && !device.allowUpload) {
+        return this.sendJson(res, 403, { ok: false, error: '这台手机没有上传权限，请在电脑端开启' })
       }
       return this.handlePut(req, res, url, true)
     }
+
     if (method === 'GET' && pathname === '/api/outbox') {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      if (!device.open && !device.allowDownload) {
+        return this.sendJson(res, 200, { ok: true, files: [], denied: true })
+      }
       const list = this.hooks.outbox().map((f) => ({ id: f.id, name: f.name, size: f.size }))
       return this.sendJson(res, 200, { ok: true, files: list })
     }
+
     if (method === 'GET' && pathname.startsWith('/api/outbox/')) {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      if (!device.open && !device.allowDownload) {
+        return this.sendJson(res, 403, { ok: false, error: '没有下载权限' })
+      }
       return this.serveShared(res, req, decodeURIComponent(pathname.slice('/api/outbox/'.length)))
     }
+
     if (method === 'POST' && pathname === '/api/clipboard') {
+      const device = this.auth(req, res, url)
+      if (!device) return
+      if (!device.open && !device.allowUpload) {
+        return this.sendJson(res, 403, { ok: false, error: '没有权限' })
+      }
       const body = await readJson(req)
       const text = String(body?.text || '').slice(0, 100 * 1024)
       if (!text.trim()) return this.sendJson(res, 400, { ok: false, error: '内容为空' })
@@ -156,6 +217,47 @@ export class LanServer {
 
     this.sendJson(res, 404, { ok: false, error: 'not found' })
   }
+
+  /**
+   * 手机端鉴权。
+   * 关闭配对模式时放行一切（老行为），打开时必须带有效令牌。
+   * 令牌可放在请求头，也可以放在查询串里——下载链接是浏览器直接打开的，
+   * 没法给它加请求头，所以 ?pt= 这条通道必须留着。
+   */
+  private auth(
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    url: URL,
+  ): { id: string; name: string; allowUpload: boolean; allowDownload: boolean; token?: string; open?: boolean } | null {
+    if (!this.hooks.settings().requirePairing) {
+      return { id: 'open', name: '未配对访客', allowUpload: true, allowDownload: true, open: true }
+    }
+    const token = String(req.headers['x-pair-token'] || url.searchParams.get('pt') || '')
+    const device = this.hooks.findDevice(token)
+    if (!device) {
+      this.sendJson(res, 401, { ok: false, error: '未绑定', needPair: true })
+      return null
+    }
+    const ip = String(req.socket.remoteAddress || '').replace('::ffff:', '')
+    this.hooks.touchDevice(token, ip)
+    return device
+  }
+
+  private async handlePair(req: http.IncomingMessage, res: http.ServerResponse, ip: string) {
+    const body = await readJson(req)
+    const result = await this.hooks.requestPair({
+      token: body?.token ? String(body.token) : '',
+      code: body?.code ? String(body.code) : '',
+      deviceName: body?.deviceName ? String(body.deviceName).slice(0, 60) : '',
+      platform: body?.platform ? String(body.platform).slice(0, 20) : '',
+      ip,
+    })
+    if (!result.ok) {
+      return this.sendJson(res, 200, { ok: false, error: result.error || '配对失败' })
+    }
+    return this.sendJson(res, 200, { ok: true, token: result.token, deviceId: result.deviceId, name: result.name })
+  }
+
 
   private async handleOffer(req: http.IncomingMessage, res: http.ServerResponse) {
     const body = await readJson(req)
@@ -308,10 +410,24 @@ export class LanServer {
     const range = req.headers.range
     const encoded = encodeURIComponent(file.name).replace(/'/g, '%27')
 
+    // 下载也算一次传输，进传输列表和统计
+    const dlId = `dl${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+    this.hooks.beginSharedDownload({ id: dlId, fileName: file.name, size: stat.size })
+    let settled = false
+    const settle = () => {
+      if (settled) return
+      settled = true
+      if (res.writableFinished) this.hooks.endSharedDownload(dlId)
+    }
+    res.on('close', settle)
+    res.on('finish', settle)
+
+    let start = 0
+    let end = stat.size - 1
     if (range) {
       const match = /bytes=(\d*)-(\d*)/.exec(range)
-      const start = match && match[1] ? Number(match[1]) : 0
-      const end = match && match[2] ? Number(match[2]) : stat.size - 1
+      start = match && match[1] ? Number(match[1]) : 0
+      end = match && match[2] ? Number(match[2]) : stat.size - 1
       res.writeHead(206, {
         'content-type': 'application/octet-stream',
         'content-length': end - start + 1,
@@ -319,17 +435,25 @@ export class LanServer {
         'accept-ranges': 'bytes',
         'content-disposition': `attachment; filename*=UTF-8''${encoded}`,
       })
-      fs.createReadStream(file.path, { start, end }).pipe(res)
-      return
+    } else {
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-length': stat.size,
+        'accept-ranges': 'bytes',
+        'content-disposition': `attachment; filename*=UTF-8''${encoded}`,
+      })
     }
 
-    res.writeHead(200, {
-      'content-type': 'application/octet-stream',
-      'content-length': stat.size,
-      'accept-ranges': 'bytes',
-      'content-disposition': `attachment; filename*=UTF-8''${encoded}`,
+    let sent = 0
+    const stream = fs.createReadStream(file.path, { start, end })
+    stream.on('data', (chunk: Buffer) => {
+      sent += chunk.length
+      this.hooks.progressSharedDownload(dlId, sent)
     })
-    fs.createReadStream(file.path).pipe(res)
+    stream.on('error', () => {
+      res.destroy()
+    })
+    stream.pipe(res)
   }
 
   private sendJson(res: http.ServerResponse, status: number, payload: unknown) {

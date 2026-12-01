@@ -99,10 +99,40 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
 
         <div className="field">
           <div className="field-main">
+            <div className="field-label">必须绑定后才能访问</div>
+            <div className="field-hint">
+              开启后，手机必须在电脑上点过「允许接入」才能传文件；关闭则同一 WiFi 下任何人打开网页都能传。
+              <b style={{ color: '#c2410c' }}> 关掉等于把电脑开放给整个局域网。</b>
+            </div>
+          </div>
+          <Switch on={settings.requirePairing} onChange={(v) => onUpdate({ requirePairing: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
             <div className="field-label">桌面通知</div>
             <div className="field-hint">收到文件或文字时在右下角弹出系统通知</div>
           </div>
           <Switch on={settings.notify} onChange={(v) => onUpdate({ notify: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">出站限速</div>
+            <div className="field-hint">限制这台电脑往外发文件的速度，避免把整个宿舍的网占满</div>
+          </div>
+          <select
+            className="input"
+            style={{ width: 132 }}
+            value={settings.speedLimit}
+            onChange={(e) => onUpdate({ speedLimit: Number(e.target.value) })}
+          >
+            <option value={0}>不限速</option>
+            <option value={1024}>1 MB/s</option>
+            <option value={5120}>5 MB/s</option>
+            <option value={10240}>10 MB/s</option>
+            <option value={51200}>50 MB/s</option>
+          </select>
         </div>
       </div>
 

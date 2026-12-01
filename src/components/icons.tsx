@@ -118,3 +118,29 @@ export const IconRefresh = ({ size }: { size?: number }) => (
     <path d="M20 11a8 8 0 1 0-2.3 5.7M20 5v6h-6" />
   </Svg>
 )
+
+export const IconChart = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+  </Svg>
+)
+
+export const IconShield = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M12 3l7 3v5.5c0 4.4-2.9 8.3-7 9.5-4.1-1.2-7-5.1-7-9.5V6z" />
+    <path d="M9.2 12.2l2 2 3.6-3.9" />
+  </Svg>
+)
+
+export const IconLock = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <rect x="4.5" y="10.5" width="15" height="10" rx="2.4" />
+    <path d="M8 10.5V7.6a4 4 0 0 1 8 0v2.9" />
+  </Svg>
+)
+
+export const IconTrash = ({ size }: { size?: number }) => (
+  <Svg size={size}>
+    <path d="M4 7h16M9.5 7V4.8h5V7M6.5 7l1 13h9l1-13" />
+  </Svg>
+)

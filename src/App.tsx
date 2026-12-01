@@ -45,6 +45,7 @@ export default function App() {
       api.onIncoming((request) => setIncoming(request)),
       api.onPair((request) => setPairReq(request)),
       api.onToast(({ text, kind }) => toast(text, kind)),
+      api.onOpenQr(() => setQrOpen(true)),
     ]
     return () => offs.forEach((off) => off())
   }, [api, toast])

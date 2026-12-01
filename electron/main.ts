@@ -20,9 +20,12 @@ import { Discovery, primaryAddress } from './discovery'
 import { LanServer, type SharedFile } from './server'
 import { Transfers, retrySend, sendFiles, setSpeedLimit, newId } from './transfer'
 import { scanWechat } from './wechat'
+import { installShellMenu, removeShellMenu, sharePathsFromArgv } from './shell-menu'
 import type { AppState, IncomingRequest, PairRequest, Peer, Settings } from '../src/shared/types'
 
 const isDev = Boolean(process.env.VITE_DEV_SERVER_URL)
+
+
 
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
@@ -136,6 +139,53 @@ function pushState() {
 
 function toast(text: string, kind: 'ok' | 'error' = 'ok') {
   win?.webContents.send('toast', { text, kind })
+}
+
+/** 把一堆磁盘路径塞进手机分享区，跳过读不到的（比如已经被删掉的文件） */
+function addShares(paths: string[]): number {
+  let added = 0
+  for (const target of paths) {
+    try {
+      const stat = fs.statSync(target)
+      if (!stat.isFile()) {
+        // 文件夹就先不处理：要么递归打包，要么只收文件，这里选后者
+        continue
+      }
+      const already = [...shares.values()].find((item) => item.path === target)
+      if (already) continue
+      const id = newId()
+      shares.set(id, { id, path: target, name: path.basename(target), size: stat.size })
+      added += 1
+    } catch {
+      /* 跳过不可读的文件 */
+    }
+  }
+  return added
+}
+
+/**
+ * 资源管理器右键「用闪传发送到手机」的落地逻辑。
+ * 第二个实例把路径通过 argv 传过来，第一个实例负责接管：加进分享区、亮出窗口、打开二维码面板。
+ */
+function handleShareArgs(paths: string[]) {
+  if (!paths.length) return
+  const added = addShares(paths)
+  if (!win) return
+  if (win.isMinimized()) win.restore()
+  win.show()
+  win.focus()
+
+  const notify = () => {
+    if (!win) return
+    win.webContents.send('state', snapshot())
+    win.webContents.send('qr:open')
+    if (added) win.webContents.send('toast', { text: `已加入手机下载列表（${added} 个文件）`, kind: 'ok' })
+  }
+
+  // 冷启动时窗口还在加载，消息发早了渲染进程收不到
+  if (win.webContents.isLoading()) win.webContents.once('did-finish-load', notify)
+  else notify()
+  pushState()
 }
 
 /**
@@ -534,6 +584,17 @@ function setupIpc() {
       computeMobileUrl()
     }
     if (next.downloadDir !== before.downloadDir) store.ensureDownloadDir()
+    if (next.shellMenu !== before.shellMenu) {
+      if (next.shellMenu) {
+        installShellMenu(process.execPath).then((ok) => {
+          toast(ok ? '已加入资源管理器右键菜单' : '写入右键菜单失败', ok ? 'ok' : 'error')
+        })
+      } else {
+        removeShellMenu().then((ok) => {
+          toast(ok ? '已移除右键菜单' : '移除右键菜单失败', ok ? 'ok' : 'error')
+        })
+      }
+    }
     pushState()
     return next
   })
@@ -549,16 +610,7 @@ function setupIpc() {
   })
 
   ipcMain.handle('share:toPhone', (_e, paths: string[]) => {
-    for (const p of paths) {
-      try {
-        const stat = fs.statSync(p)
-        if (!stat.isFile()) continue
-        const id = newId()
-        shares.set(id, { id, path: p, name: path.basename(p), size: stat.size })
-      } catch {
-        /* 跳过不可读的文件 */
-      }
-    }
+    addShares(paths)
     pushState()
     return [...shares.values()]
   })
@@ -609,12 +661,14 @@ const gotLock = app.requestSingleInstanceLock()
 if (!gotLock) {
   app.quit()
 } else {
-  app.on('second-instance', () => {
+  app.on('second-instance', (_event, argv) => {
     if (win) {
       if (win.isMinimized()) win.restore()
       win.show()
       win.focus()
     }
+    const paths = sharePathsFromArgv(argv)
+    if (paths.length) handleShareArgs(paths)
   })
 
   app.whenReady().then(async () => {
@@ -623,6 +677,15 @@ if (!gotLock) {
     await startServices()
     createWindow()
     setupTray()
+
+    // 右键菜单：设置里开着就（幂等地）写注册表，关掉就删干净
+    if (store.settings.shellMenu) {
+      installShellMenu(process.execPath).catch(() => {})
+    }
+
+    // 冷启动就是被右键菜单拉起来的，这时候窗口刚建好
+    const startupPaths = sharePathsFromArgv(process.argv)
+    if (startupPaths.length) handleShareArgs(startupPaths)
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow()

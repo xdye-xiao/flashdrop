@@ -136,6 +136,16 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
 
         <div className="field">
           <div className="field-main">
+            <div className="field-label">资源管理器右键菜单</div>
+            <div className="field-hint">
+              在文件上右键多一项「用闪传发送到手机」。Windows 11 需要点「显示更多选项」才看得到，这是系统策略。
+            </div>
+          </div>
+          <Switch on={settings.shellMenu} onChange={(v) => onUpdate({ shellMenu: v })} />
+        </div>
+
+        <div className="field">
+          <div className="field-main">
             <div className="field-label">出站限速</div>
             <div className="field-hint">限制这台电脑往外发文件的速度，避免把整个宿舍的网占满</div>
           </div>

@@ -41,6 +41,7 @@ export class Store {
         speedLimit: 0,
         requirePairing: true,
         wechatDir: '',
+        shellMenu: true,
       },
       paired: [],
     }

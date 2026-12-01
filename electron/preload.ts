@@ -53,6 +53,12 @@ const api = {
     }
   },
 
+  /** 资源管理器右键「用闪传发送到手机」拉起来时，界面要自动弹出二维码面板 */
+  onOpenQr: (cb: () => void) => {
+    const handler = () => cb()
+    ipcRenderer.on('qr:open', handler)
+    return () => ipcRenderer.removeListener('qr:open', handler)
+  },
   onState: (cb: (state: AppState) => void) => {
     const handler = (_e: unknown, state: AppState) => cb(state)
     ipcRenderer.on('state', handler)

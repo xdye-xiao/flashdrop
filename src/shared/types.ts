@@ -89,6 +89,8 @@ export interface Settings {
   requirePairing: boolean
   /** 微信文件目录；留空表示自动探测 %USERPROFILE%\Documents 下的两套结构 */
   wechatDir: string
+  /** 是否在资源管理器右键菜单里注册「用闪传发送到手机」 */
+  shellMenu: boolean
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */

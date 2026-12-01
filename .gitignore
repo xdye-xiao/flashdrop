@@ -4,9 +4,7 @@ node_modules/
 # 构建产物
 dist/
 dist-electron/
-release/
-release2/
-release3/
+release*/
 out/
 
 # 日志与缓存

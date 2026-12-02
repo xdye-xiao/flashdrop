@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import type { AppState, IncomingRequest, PairRequest, Peer } from './shared/types'
 import { TitleBar } from './components/TitleBar'
 import { DevicesView } from './components/DevicesView'
@@ -29,6 +29,11 @@ export default function App() {
   const [toasts, setToasts] = useState<Toast[]>([])
   const [dragging, setDragging] = useState(false)
   const [pendingPaths, setPendingPaths] = useState<string[] | null>(null)
+  /** 传输完成时在屏幕中间砸一个漫画式的 DONE!! */
+  const [burst, setBurst] = useState<{ key: number; label: string } | null>(null)
+  const seenDone = useRef<Set<string>>(new Set())
+  const hydrated = useRef(false)
+  const burstTimer = useRef<number>(0)
 
   const api = window.flashdrop
 
@@ -49,6 +54,28 @@ export default function App() {
     ]
     return () => offs.forEach((off) => off())
   }, [api, toast])
+
+  // 有新任务完成就砸一下（只在首次加载之后，避免把历史记录也砸一遍）
+  useEffect(() => {
+    if (!state) return
+    const done = state.transfers.filter((t) => t.status === 'done')
+    const fresh = done.filter((t) => !seenDone.current.has(t.id))
+    done.forEach((t) => seenDone.current.add(t.id))
+    if (!hydrated.current) {
+      hydrated.current = true
+      return
+    }
+    if (!fresh.length) return
+    const latest = fresh[fresh.length - 1]
+    setBurst({ key: Date.now(), label: latest.fileName })
+    // 定时器放在 ref 里：这个 effect 每次进度刷新都会重跑，
+    // 如果按常规 return 一个 cleanup，计时器会被反复取消，DONE!! 就永远不消失
+    if (burstTimer.current) window.clearTimeout(burstTimer.current)
+    burstTimer.current = window.setTimeout(() => {
+      burstTimer.current = 0
+      setBurst(null)
+    }, 1600)
+  }, [state])
 
   const sendTo = async (peer: Peer, paths: string[]) => {
     if (!paths.length) return
@@ -168,7 +195,7 @@ export default function App() {
             <span>设置</span>
           </button>
           <div className="rail-foot">
-            v1.5.0
+            v1.6.0
             <br />
             本机直连
           </div>
@@ -253,6 +280,14 @@ export default function App() {
           }}
           onCancel={() => setPendingPaths(null)}
         />
+      )}
+
+      {burst && (
+        <div className="done-burst" key={burst.key} aria-hidden="true">
+          <span className="done-burst-lines" />
+          <b>DONE!!</b>
+          <i>{burst.label}</i>
+        </div>
       )}
 
       <div className="toasts">

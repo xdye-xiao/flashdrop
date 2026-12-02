@@ -415,6 +415,19 @@ function sendOne(
       const limit = speedLimitBytes
       const limitStart = Date.now()
       let limitedBytes = 0
+      /** 限速暂停的结束时刻；在这之前不允许 drain 把流恢复 */
+      let throttleUntil = 0
+      /** 写不进去的分片先排队，等 drain 再补发，绝不丢 */
+      const queue: Buffer[] = []
+
+      const flushQueue = () => {
+        while (queue.length) {
+          const part = queue[0]
+          if (!req.write(part)) return false
+          queue.shift()
+        }
+        return true
+      }
 
       stream.on('data', (plain: Buffer | string) => {
         const chunk = typeof plain === 'string' ? Buffer.from(plain) : plain
@@ -427,12 +440,21 @@ function sendOne(
         } else {
           parts.push(chunk)
         }
-        for (const part of parts) {
-          if (!req.write(part)) {
-            stream.pause()
+        for (let i = 0; i < parts.length; i++) {
+          if (queue.length) {
+            queue.push(parts[i])
+            continue
+          }
+          if (!req.write(parts[i])) {
+            // 注意：write 返回 false 只表示「缓冲区满了」，这块数据已经进去了。
+            // 之前这里把当前块也塞进队列，导致同一帧被写两遍、接收端直接卡住。
+            // 真正要排队的是它后面的那些分片。
+            for (let j = i + 1; j < parts.length; j++) queue.push(parts[j])
             break
           }
         }
+        if (queue.length) stream.pause()
+
         sent += chunk.length
         manager.progress(record.id, sent)
 
@@ -442,14 +464,30 @@ function sendOne(
           const actual = Date.now() - limitStart
           const wait = shouldTake - actual
           if (wait > 20) {
+            // 关键：先记下「限速到什么时刻」，drain 看到这个时间没到就不会 resume，
+            // 否则接收端一快，drain 会立刻把暂停解掉，限速形同虚设
+            const hold = Math.min(wait, 1500)
+            throttleUntil = Date.now() + hold
             stream.pause()
             setTimeout(() => {
-              if (!settled) stream.resume()
-            }, Math.min(wait, 1500))
+              throttleUntil = 0
+              if (settled) return
+              // 排队的分片要在这里补发出去：否则流停着、socket 也早干了，
+              // 再也不会有 drain 事件，传输就卡死在半路
+              if (queue.length) {
+                if (flushQueue()) stream.resume()
+                return
+              }
+              stream.resume()
+            }, hold)
           }
         }
       })
-      req.on('drain', () => stream.resume())
+      req.on('drain', () => {
+        if (Date.now() < throttleUntil) return
+        flushQueue()
+        if (!queue.length) stream.resume()
+      })
       stream.on('end', () => req.end())
       stream.on('error', (err) => {
         if (settled) return

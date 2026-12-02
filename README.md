@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.5.0** | [FlashDrop-Setup-1.5.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.5.0/FlashDrop-Setup-1.5.0.exe) · 117 MB | 热血漫画主题：墨黑 + 血红、速度线、网点、斜切 |
+| **v1.6.0** | [FlashDrop-Setup-1.6.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.6.0/FlashDrop-Setup-1.6.0.exe) · 117 MB | 传输能量条 + DONE!! 冲击；手机端黑红主题；修复限速失效 |
+| v1.5.0 | [FlashDrop-Setup-1.5.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.5.0/FlashDrop-Setup-1.5.0.exe) | 热血漫画主题：墨黑 + 血红、速度线、网点、斜切 |
 | v1.4.0 | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) | 绑定面板链路可视化、二维码 HUD 边框 |
 | v1.3.1 | [FlashDrop-Setup-1.3.1.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.1/FlashDrop-Setup-1.3.1.exe) | 修正手机上传被误显示成「电脑发到手机」 |
 | v1.3.0 | [FlashDrop-Setup-1.3.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.3.0/FlashDrop-Setup-1.3.0.exe) | 电脑之间端到端加密（X25519 + AES-256-GCM） |
@@ -55,6 +56,7 @@
 - **文字互传**：剪贴板内容一键同步到手机，免去发微信给自己
 - **扫码只发生一次**：页面带 Web App Manifest 和图标，绑定后可以「添加到主屏幕」，以后点桌面图标直接用，不再扫码（配对记录留在本机 localStorage）
 - **绑定面板的链路可视化**：顶部实时显示「这台电脑 ⇄ 手机」的连接状态，中间是流动的数据包动画；二维码套 HUD 角标 + 扫描光带（透明度压得很低，实测不影响识别）
+- **传输能量条**：进度条做成会流动的斜纹能量条，前端有一团聚光；传完在屏幕正中砸一个漫画式 `DONE!!`（放射集中线 + 描边巨字）
 - **热血漫画主题**：墨黑 + 血红的配色，主页面本机卡带放射速度线、印刷网点、血色斜切与斜体粗标题；页面底色是一层极淡的网点纸纹。视觉语言取自少年漫的头图排版，**不使用任何动漫角色形象**（版权原因，见技术要点第 12 节）
 - **把入口存进微信**：二维码面板上有「复制链接，存在微信里」，把 `http://电脑IP:端口/` 粘到微信「文件传输助手」发给自己，之后在手机上点这条消息就能传文件，不用再扫码
 - **微信内置浏览器可用**：检测到 `MicroMessenger` 时配对屏和主屏都会提示「大文件建议在浏览器中打开」，并给出可长按复制的地址；小文件在微信里直接传也没问题
@@ -306,6 +308,16 @@ Windows 11 把第三方菜单收进了「显示更多选项」（Shift+F10）：
 | 斜切与斜体 | 冲击感排版 | 标题 `skewX(-16deg)` 斜条、卡片右上血色斜块、设备名斜体加粗 |
 
 全部是 CSS 生成的矢量纹理，没有位图素材，所以不增加安装包体积，也不会在高分屏上糊。
+
+### 13. 「出站限速」其实一直是假的（v1.6 修掉）
+写进文档很久的功能，做能量条时顺手压测才发现：设 800 KB/s，3MB 文件 0.8 秒就传完了。原因有两层：
+
+1. `req.on('drain', () => stream.resume())` —— 限速用 `stream.pause()` 暂停，可接收端一快，`drain` 立刻把流恢复，暂停形同虚设。现在记一个 `throttleUntil` 时间戳，`drain` 落在限速窗口内就不许 resume。
+2. 修完后立刻卡死在 8%（正好一个分块）：`req.write()` 返回 `false` 只表示「缓冲区满了」，这帧数据**已经写进去了**。原来的写法把这帧也塞进待发队列，drain 后重发一遍，接收端直接乱序卡住。正确做法是只把「后面的分片」排队。
+
+第 2 点还带出一个潜在隐患：旧代码在写失败时 `break`，剩余分片会被直接丢弃。现在改成排队补发，不丢数据。
+
+验证：3MB 文件设 800 KB/s，实测 4.2 秒传完（≈750 KB/s），落盘 SHA-256 一致；能量条测试里 6MB 文件在 1.5 秒时正好 17%，说明限速和进度都是真的。
 
 ## 五、运行方式
 

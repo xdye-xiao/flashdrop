@@ -12,88 +12,139 @@ export function mobilePage(): string {
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-<meta name="theme-color" content="#2f6bff" />
+<meta name="theme-color" content="#14100f" />
 <link rel="manifest" href="/manifest.webmanifest" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-title" content="闪传" />
-<meta name="apple-mobile-web-app-status-bar-style" content="default" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <title>闪传 · 手机互传</title>
 <style>
+  /* 手机端：墨黑 + 血红的漫画风格，和电脑端一套视觉 */
+  :root {
+    --ink: #120d0e;
+    --card: #1c1416;
+    --line: rgba(255, 255, 255, 0.08);
+    --text: #f3e9e9;
+    --dim: #a99c9f;
+    --red: #e11d2a;
+    --red-soft: rgba(225, 29, 42, 0.16);
+  }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { margin: 0; padding: 0; }
   body {
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-    background: #f2f4f8; color: #1a2233; padding-bottom: 40px;
+    background: var(--ink); color: var(--text); padding-bottom: 40px;
     -webkit-text-size-adjust: 100%;
   }
   .hero {
-    background: linear-gradient(135deg, #2f6bff 0%, #6a4bff 100%);
-    color: #fff; padding: 26px 20px 46px; border-radius: 0 0 26px 26px;
     position: relative; overflow: hidden;
+    background:
+      radial-gradient(120% 140% at 86% 118%, rgba(225, 29, 42, .55) 0%, rgba(120, 10, 18, .22) 40%, rgba(18, 12, 13, 0) 68%),
+      linear-gradient(150deg, #1a1012 0%, #241013 55%, #2b0d10 100%);
+    color: #fff; padding: 26px 20px 48px; border-radius: 0 0 26px 26px;
+  }
+  /* 集中线：漫画的"发力"感 */
+  .hero::before {
+    content: ""; position: absolute; inset: -70% -30%;
+    background: repeating-conic-gradient(from 0deg at 84% 60%,
+      rgba(255, 86, 86, .14) 0deg .9deg, rgba(255, 86, 86, 0) .9deg 3.6deg);
+    pointer-events: none;
   }
   .hero::after {
-    content: ""; position: absolute; right: -50px; top: -60px; width: 180px; height: 180px;
-    background: rgba(255,255,255,.13); border-radius: 50%;
+    content: ""; position: absolute; right: -56px; top: -64px; width: 180px; height: 180px;
+    background: radial-gradient(circle, rgba(255, 70, 70, .5), rgba(255, 70, 70, 0) 70%);
+    border-radius: 50%;
   }
-  .hero h1 { margin: 0; font-size: 19px; font-weight: 650; letter-spacing: .3px; }
-  .hero p { margin: 6px 0 0; font-size: 12.5px; opacity: .82; }
+  .hero h1 {
+    position: relative; margin: 0; font-size: 21px; font-weight: 800;
+    font-style: italic; letter-spacing: .4px;
+    text-shadow: 0 2px 16px rgba(225, 29, 42, .6);
+  }
+  .hero p { position: relative; margin: 7px 0 0; font-size: 12.5px; color: rgba(255, 214, 216, .78); }
   .badge {
-    display: inline-flex; align-items: center; gap: 5px; margin-top: 10px;
-    background: rgba(255,255,255,.19); border-radius: 20px; padding: 4px 11px;
-    font-size: 11.5px; letter-spacing: .2px;
+    position: relative; display: inline-flex; align-items: center; gap: 6px; margin-top: 11px;
+    background: rgba(225, 29, 42, .2); border: 1px solid rgba(255, 130, 140, .34);
+    border-radius: 20px; padding: 4px 11px; font-size: 11.5px; color: #ffc2c5;
   }
-  .badge i { width: 6px; height: 6px; border-radius: 50%; background: #7ef0b0; display: inline-block; }
+  .badge i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; display: inline-block; }
   .wrap { padding: 0 14px; margin-top: -30px; position: relative; z-index: 1; }
   .card {
-    background: #fff; border-radius: 16px; padding: 16px; margin-bottom: 12px;
-    box-shadow: 0 6px 20px rgba(31, 51, 97, .07);
+    background: var(--card); border: 1px solid var(--line);
+    border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
   }
-  .card h2 { margin: 0 0 12px; font-size: 13.5px; font-weight: 650; color: #47506a; display: flex; align-items: center; gap: 7px; }
-  .dot { width: 7px; height: 7px; border-radius: 50%; background: #2f6bff; display: inline-block; }
+  .card h2 {
+    margin: 0 0 12px; font-size: 13.5px; font-weight: 700; color: #f0dfe0;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--red); display: inline-block;
+    box-shadow: 0 0 8px rgba(225, 29, 42, .8); }
   .big-btn {
     display: flex; align-items: center; justify-content: center; gap: 9px;
     width: 100%; padding: 15px; border: none; border-radius: 13px; cursor: pointer;
-    background: linear-gradient(135deg, #2f6bff, #5a52ff); color: #fff;
-    font-size: 15px; font-weight: 600; font-family: inherit;
-    box-shadow: 0 8px 18px rgba(47, 107, 255, .28);
+    background: linear-gradient(135deg, #e11d2a, #ff5a1f); color: #fff;
+    font-size: 15px; font-weight: 700; font-family: inherit; letter-spacing: .3px;
+    box-shadow: 0 10px 22px rgba(225, 29, 42, .34);
   }
   .big-btn:active { transform: scale(.985); }
   .big-btn:disabled { opacity: .5; }
-  .hint { margin: 10px 0 0; font-size: 11.5px; color: #8b93a8; text-align: center; line-height: 1.6; }
+  .hint { margin: 10px 0 0; font-size: 11.5px; color: var(--dim); text-align: center; line-height: 1.6; }
   .tip {
-    display: flex; gap: 10px; align-items: flex-start; background: #fff;
-    border: 1px solid #dfe6f5; border-radius: 12px; padding: 10px 12px;
-    margin: 0 0 12px; font-size: 11.5px; color: #5a6478; line-height: 1.6;
+    display: flex; gap: 10px; align-items: flex-start; background: #1f1517;
+    border: 1px solid rgba(255, 130, 140, .2); border-radius: 12px; padding: 10px 12px;
+    margin: 0 0 12px; font-size: 11.5px; color: #cfbfc1; line-height: 1.6;
   }
   .tip button {
-    border: 0; background: transparent; color: #9aa4b8; font-size: 17px;
+    border: 0; background: transparent; color: #8d7f82; font-size: 17px;
     line-height: 1; padding: 0 2px; cursor: pointer; flex: none;
   }
-  .task { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid #f0f2f7; }
+  .task { display: flex; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
   .task:last-child { border-bottom: none; }
   .task .name { flex: 1; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .task .pct { font-size: 11.5px; color: #2f6bff; font-variant-numeric: tabular-nums; }
-  .bar { height: 4px; background: #eef1f7; border-radius: 3px; overflow: hidden; margin-top: 5px; }
-  .bar > i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #2f6bff, #6a4bff); transition: width .18s; }
-  .file-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid #f0f2f7; }
-  .file-row:last-child { border-bottom: none; }
-  .file-icon { width: 34px; height: 34px; border-radius: 9px; background: #eef3ff; color: #2f6bff; display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0; }
-  .file-meta { flex: 1; min-width: 0; }
-  .file-meta b { display: block; font-size: 13px; font-weight: 550; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .file-meta span { font-size: 11px; color: #8b93a8; }
-  a.dl { font-size: 12.5px; color: #2f6bff; text-decoration: none; padding: 6px 11px; border-radius: 9px; background: #eef3ff; flex-shrink: 0; }
-  textarea {
-    width: 100%; min-height: 76px; resize: vertical; border: 1px solid #e3e8f2; border-radius: 12px;
-    padding: 11px; font-size: 13.5px; font-family: inherit; color: #1a2233; background: #fafbfd;
+  .task .pct { font-size: 11.5px; color: #ff8b8b; font-variant-numeric: tabular-nums; }
+  /* 能量条：和电脑端同一套斜纹 */
+  .bar { position: relative; height: 6px; background: #2a1c1e; border-radius: 3px; overflow: hidden; margin-top: 5px; }
+  .bar > i {
+    display: block; height: 100%; width: 0; border-radius: 3px;
+    background: linear-gradient(90deg, #b30d19, #e11d2a 55%, #ff7a18);
+    box-shadow: 0 0 10px rgba(225, 29, 42, .6);
+    transition: width .18s;
+    background-image: repeating-linear-gradient(-45deg, rgba(255,255,255,.28) 0 4px, rgba(255,255,255,0) 4px 9px),
+      linear-gradient(90deg, #b30d19, #e11d2a 55%, #ff7a18);
+    background-size: 13px 13px, 100% 100%;
   }
-  textarea:focus { outline: none; border-color: #b9cdff; background: #fff; }
-  .send-btn { margin-top: 9px; width: 100%; padding: 12px; border-radius: 11px; border: none; background: #eef3ff; color: #2f6bff; font-size: 14px; font-weight: 600; font-family: inherit; }
-  .empty { text-align: center; color: #a2a9bb; font-size: 12.5px; padding: 20px 0; }
+  /* 只有正在传的时候才流动，传完停住，不然「已送达」旁边还在转很怪 */
+  .bar > i.run { animation: energy .65s linear infinite; }
+  @keyframes energy { from { background-position: 0 0, 0 0; } to { background-position: 13px 0, 0 0; } }
+  .file-row { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+  .file-row:last-child { border-bottom: none; }
+  .file-icon {
+    width: 34px; height: 34px; border-radius: 9px; background: var(--red-soft); color: #ff8f8f;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; flex-shrink: 0;
+  }
+  .file-meta { flex: 1; min-width: 0; }
+  .file-meta b { display: block; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file-meta span { font-size: 11px; color: var(--dim); }
+  a.dl {
+    font-size: 12.5px; color: #ff9a9a; text-decoration: none; padding: 6px 11px; border-radius: 9px;
+    background: var(--red-soft); border: 1px solid rgba(255, 130, 140, .26); flex-shrink: 0;
+  }
+  textarea {
+    width: 100%; min-height: 76px; resize: vertical; border: 1px solid var(--line); border-radius: 12px;
+    padding: 11px; font-size: 13.5px; font-family: inherit; color: var(--text); background: #241a1c;
+  }
+  textarea:focus { outline: none; border-color: rgba(255, 110, 120, .55); background: #2a1e20; }
+  .send-btn {
+    margin-top: 9px; width: 100%; padding: 12px; border-radius: 11px; border: none;
+    background: var(--red-soft); color: #ff9a9a; font-size: 14px; font-weight: 700; font-family: inherit;
+  }
+  .empty { text-align: center; color: #a5989c; font-size: 12.5px; padding: 20px 0; }
   .toast {
     position: fixed; left: 50%; bottom: 34px; transform: translate(-50%, 20px);
-    background: rgba(26, 34, 51, .92); color: #fff; padding: 10px 18px; border-radius: 22px;
+    background: rgba(28, 20, 22, .96); color: #fff; padding: 10px 18px; border-radius: 22px;
+    border: 1px solid rgba(255, 130, 140, .3);
     font-size: 13px; opacity: 0; pointer-events: none; transition: all .24s; z-index: 99;
     max-width: 82vw; text-align: center; line-height: 1.5;
   }
@@ -104,34 +155,38 @@ export function mobilePage(): string {
   #screenPair.on { display: block; }
   .pair-card { text-align: center; padding: 22px 18px; }
   .pair-card h2 { justify-content: center; font-size: 15px; margin-bottom: 6px; }
-  .pair-card .sub { font-size: 12.5px; color: #8b93a8; margin: 0 0 18px; line-height: 1.6; }
+  .pair-card .sub { font-size: 12.5px; color: var(--dim); margin: 0 0 18px; line-height: 1.6; }
   .code-input {
-    width: 100%; text-align: center; font-size: 30px; letter-spacing: 12px; font-weight: 650;
-    border: 1.5px solid #e3e8f2; border-radius: 14px; padding: 14px 0 14px 12px;
-    font-family: ui-monospace, Menlo, monospace; color: #1a2233; background: #fafbfd;
+    width: 100%; text-align: center; font-size: 30px; letter-spacing: 12px; font-weight: 700;
+    border: 1.5px solid var(--line); border-radius: 14px; padding: 14px 0 14px 12px;
+    font-family: ui-monospace, Menlo, monospace; color: #fff; background: #241a1c;
   }
-  .code-input:focus { outline: none; border-color: #2f6bff; background: #fff; }
+  .code-input:focus { outline: none; border-color: var(--red); background: #2a1e20; }
   .pair-btn {
     margin-top: 14px; width: 100%; padding: 14px; border-radius: 13px; border: none;
-    background: linear-gradient(135deg, #2f6bff, #5a52ff); color: #fff; font-size: 15px;
-    font-weight: 600; font-family: inherit; box-shadow: 0 8px 18px rgba(47, 107, 255, .26);
+    background: linear-gradient(135deg, #e11d2a, #ff5a1f); color: #fff; font-size: 15px;
+    font-weight: 700; font-family: inherit; box-shadow: 0 10px 22px rgba(225, 29, 42, .32);
   }
   .pair-btn:disabled { opacity: .55; box-shadow: none; }
-  .pair-state { margin-top: 14px; font-size: 12.5px; color: #8b93a8; line-height: 1.6; min-height: 20px; }
+  .pair-state { margin-top: 14px; font-size: 12.5px; color: var(--dim); line-height: 1.6; min-height: 20px; }
   .spinner {
     width: 26px; height: 26px; margin: 0 auto 12px; border-radius: 50%;
-    border: 2.5px solid #e3e8f2; border-top-color: #2f6bff; animation: spin .8s linear infinite;
+    border: 2.5px solid rgba(255, 255, 255, .12); border-top-color: var(--red);
+    animation: spin .8s linear infinite;
   }
   @keyframes spin { to { transform: rotate(360deg); } }
-  .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; color: #b3bacb; font-size: 11.5px; }
-  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: #eef1f7; }
-  .unbind { display: block; margin: 18px auto 0; background: none; border: none; color: #a2a9bb; font-size: 12px; font-family: inherit; text-decoration: underline; }
+  .divider { display: flex; align-items: center; gap: 10px; margin: 18px 0 4px; color: #96898c; font-size: 11.5px; }
+  .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .unbind { display: block; margin: 18px auto 0; background: none; border: none; color: #a2959a; font-size: 12px; font-family: inherit; text-decoration: underline; }
   #screenMain { display: none; }
   #screenMain.on { display: block; }
-  .warn { background: #fff7e8; color: #9a6b00; border-radius: 12px; padding: 11px 13px; font-size: 12px; line-height: 1.6; margin-bottom: 12px; }
+  .warn {
+    background: rgba(120, 80, 10, .22); color: #f0c473; border: 1px solid rgba(240, 196, 115, .26);
+    border-radius: 12px; padding: 11px 13px; font-size: 12px; line-height: 1.6; margin-bottom: 12px;
+  }
   .wx-url {
     display: block; margin-top: 8px; padding: 7px 9px; border-radius: 8px;
-    background: #fff; border: 1px solid #f0d9a8; color: #6b4a00;
+    background: #241a1c; border: 1px solid rgba(240, 196, 115, .3); color: #f0c473;
     font-size: 12px; word-break: break-all; user-select: all; -webkit-user-select: all;
     font-family: ui-monospace, Menlo, Consolas, monospace;
   }
@@ -407,6 +462,7 @@ export function mobilePage(): string {
     var fill = bar.querySelector('i');
 
     function sendIt() {
+      fill.classList.add('run');
       var xhr = new XMLHttpRequest();
       xhr.open('PUT', '/api/upload?name=' + encodeURIComponent(file.name));
       xhr.setRequestHeader('content-type', 'application/octet-stream');
@@ -420,24 +476,25 @@ export function mobilePage(): string {
       xhr.onload = function () {
         if (xhr.status === 200) {
           pct.textContent = '已送达';
-          pct.style.color = '#12a150';
+          pct.style.color = '#45d38a';
           fill.style.width = '100%';
+          fill.classList.remove('run');
           toast(file.name + ' 已传到电脑');
         } else if (xhr.status === 401) {
           pct.textContent = '已解绑';
-          pct.style.color = '#e5484d';
+          pct.style.color = '#ff6b6b';
           showPair('电脑端已经解除了绑定，请重新配对');
         } else {
           var msg = '传输失败';
           try { msg = (JSON.parse(xhr.responseText) || {}).error || msg; } catch (e) {}
           pct.textContent = '失败';
-          pct.style.color = '#e5484d';
+          pct.style.color = '#ff6b6b';
           toast(msg);
         }
       };
       xhr.onerror = function () {
         pct.textContent = '失败';
-        pct.style.color = '#e5484d';
+        pct.style.color = '#ff6b6b';
         toast('连接中断');
       };
       xhr.send(file);
@@ -450,8 +507,9 @@ export function mobilePage(): string {
     }).then(function (info) {
       if (info && info.exists) {
         pct.textContent = '电脑上已有（秒传）';
-        pct.style.color = '#12a150';
+        pct.style.color = '#45d38a';
         fill.style.width = '100%';
+        fill.classList.remove('run');
         toast(file.name + ' 电脑上已经有了，秒传完成');
         return;
       }

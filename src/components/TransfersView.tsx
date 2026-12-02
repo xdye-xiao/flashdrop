@@ -72,7 +72,9 @@ export function TransfersView({ transfers, onCancel, onRetry, onClear, onReveal 
                   </div>
                   <div className="t-bar">
                     <div
-                      className={`t-fill${done ? ' done' : ''}${failed ? ' failed' : ''}`}
+                      className={`t-fill${item.status === 'active' ? ' active' : ''}${done ? ' done' : ''}${
+                        failed ? ' failed' : ''
+                      }`}
                       style={{ width: `${failed ? 100 : pct}%` }}
                     />
                   </div>

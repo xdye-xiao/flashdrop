@@ -43,7 +43,7 @@ export function mobilePage(): string {
     background:
       radial-gradient(120% 140% at 86% 118%, rgba(225, 29, 42, .55) 0%, rgba(120, 10, 18, .22) 40%, rgba(18, 12, 13, 0) 68%),
       linear-gradient(150deg, #1a1012 0%, #241013 55%, #2b0d10 100%);
-    color: #fff; padding: 26px 20px 62px; border-radius: 0 0 26px 26px;
+    color: #fff; padding: 26px 20px 82px; border-radius: 0 0 26px 26px;
   }
   /* 集中线：漫画的"发力"感 */
   .hero::before {
@@ -78,15 +78,16 @@ export function mobilePage(): string {
     text-shadow: 0 2px 16px rgba(225, 29, 42, .6);
   }
   .hero p { position: relative; margin: 7px 0 0; font-size: 12.5px; color: rgba(255, 214, 216, .78); }
-  /* 标题下的签名条：一伞千机 */
+  /* 标题下的签名条：一伞千机。放在 hero 内、卡片之上，别被上移的卡片盖住 */
   .hero-sign {
-    position: relative; display: flex; align-items: center; gap: 7px; margin-top: 9px;
-    font-size: 9.5px; letter-spacing: .3em; color: rgba(255, 150, 156, .62);
-    font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase;
+    position: relative; z-index: 3; display: flex; align-items: center; gap: 8px; margin-top: 11px;
+    font-size: 10.5px; letter-spacing: .18em; color: rgba(255, 190, 194, .9);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, .55);
   }
   .hero-sign::before {
-    content: ""; width: 16px; height: 2px; background: linear-gradient(90deg, #ff2d3f, rgba(255,45,63,0));
-    transform: skewX(-24deg);
+    content: ""; flex: none; width: 7px; height: 7px; background: #ff2d3f;
+    transform: rotate(45deg); box-shadow: 0 0 9px rgba(255, 45, 63, .8);
   }
   .badge {
     position: relative; display: inline-flex; align-items: center; gap: 6px; margin-top: 11px;

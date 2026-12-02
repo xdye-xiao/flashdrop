@@ -43,6 +43,7 @@ export class Store {
         wechatDir: '',
         shellMenu: true,
         encryptPeer: true,
+        themePhotoPath: '',
       },
       paired: [],
     }

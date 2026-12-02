@@ -2068,3 +2068,424 @@ button {
     opacity: 0.5;
   }
 }
+
+/* ==================================================================
+   君莫笑 · 千机伞主题（v1.7）
+   ------------------------------------------------------------------
+   视觉语言来源：《全职高手》叶修（散人 / 君莫笑 / 千机伞 / 荣耀 HUD）。
+   配色沿用叶修的印象色——红，辅以墨黑；图形全部由 CSS 与 SVG 现画：
+     · 十二根伞骨  → 千机伞的十二种形态
+     · 表盘刻度    → 荣耀式的 HUD 描边
+     · CRT 扫描线  → 兴欣网吧的那台老显示器
+   不使用任何角色形象素材，属原创图形语言。
+   ================================================================== */
+
+/* ---------- 千机伞徽记本体 ---------- */
+
+.glory-emblem {
+  display: block;
+  filter: drop-shadow(0 0 12px rgba(255, 60, 72, 0.35));
+}
+
+.glory-emblem .ge-ring {
+  transform-origin: 70px 70px;
+  animation: geSpin 26s linear infinite;
+}
+
+.glory-emblem .ge-ticks {
+  transform-origin: 70px 70px;
+  animation: geBreath 4.6s ease-in-out infinite;
+}
+
+@keyframes geSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes geBreath {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- 本机卡：荣耀终端面板 ---------- */
+
+.glory-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 20px 22px;
+  gap: 16px;
+  background:
+    radial-gradient(120% 150% at 92% 118%, rgba(225, 29, 42, 0.72) 0%, rgba(110, 10, 18, 0.3) 36%, rgba(18, 12, 13, 0) 64%),
+    linear-gradient(116deg, #120c0d 0%, #1d1113 48%, #2a0c10 100%);
+  box-shadow:
+    0 14px 34px rgba(96, 10, 18, 0.32),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    inset 0 0 0 1px rgba(255, 90, 99, 0.1);
+}
+
+/* 伞骨放射：从右下角炸开，十二等分 */
+.glory-fan {
+  position: absolute;
+  right: -6%;
+  bottom: -30%;
+  width: 82%;
+  height: 210%;
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 186deg at 100% 100%,
+    rgba(255, 90, 99, 0.17) 0deg 0.65deg,
+    rgba(255, 90, 99, 0) 0.65deg 7.4deg
+  );
+  -webkit-mask-image: radial-gradient(circle at 100% 100%, #000 0%, rgba(0, 0, 0, 0.35) 52%, transparent 74%);
+  mask-image: radial-gradient(circle at 100% 100%, #000 0%, rgba(0, 0, 0, 0.35) 52%, transparent 74%);
+}
+
+/* CRT 扫描线：网吧那台老显示器的味道 */
+.glory-scan {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.05) 0 1px,
+    rgba(255, 255, 255, 0) 1px 3px
+  );
+  opacity: 0.55;
+}
+
+/* 一道缓慢下扫的高光，像屏幕刷新 */
+.glory-scan::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 28%;
+  background: linear-gradient(180deg, rgba(255, 120, 130, 0) 0%, rgba(255, 120, 130, 0.11) 50%, rgba(255, 120, 130, 0) 100%);
+  animation: crtRefresh 5.5s linear infinite;
+}
+
+@keyframes crtRefresh {
+  0% {
+    top: -30%;
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  88% {
+    opacity: 1;
+  }
+  100% {
+    top: 100%;
+    opacity: 0;
+  }
+}
+
+/* HUD 四角括号 */
+.glory-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid rgba(255, 138, 146, 0.72);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.glory-corner.tl {
+  top: 8px;
+  left: 8px;
+  border-right: 0;
+  border-bottom: 0;
+}
+
+.glory-corner.tr {
+  top: 8px;
+  right: 8px;
+  border-left: 0;
+  border-bottom: 0;
+}
+
+.glory-corner.bl {
+  bottom: 8px;
+  left: 8px;
+  border-right: 0;
+  border-top: 0;
+}
+
+.glory-corner.br {
+  bottom: 8px;
+  right: 8px;
+  border-left: 0;
+  border-top: 0;
+}
+
+/* 右下角的「千机 · 十二态」徽记 */
+.self-emblem {
+  position: relative;
+  z-index: 2;
+  flex-shrink: 0;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding-right: 2px;
+}
+
+.self-emblem b {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  color: rgba(255, 175, 180, 0.62);
+  white-space: nowrap;
+}
+
+/* 底部的终端读数条 */
+.self-strip {
+  margin-top: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 9.5px;
+  letter-spacing: 0.16em;
+  color: rgba(255, 178, 182, 0.5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.self-strip b {
+  color: rgba(255, 90, 99, 0.85);
+  font-weight: 400;
+}
+
+/* 状态灯：绿色呼吸 */
+.self-live {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.self-live i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #8dffc2;
+  box-shadow: 0 0 0 0 rgba(141, 255, 194, 0.6);
+  animation: livePulse 1.9s ease-out infinite;
+}
+
+/* 两个按钮改成竖排，正好与徽记同高 */
+.self-card .self-actions {
+  flex-direction: column;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.self-card .self-actions .ghost-btn {
+  justify-content: center;
+  min-width: 112px;
+  padding: 9px 12px;
+  border-color: rgba(255, 130, 140, 0.42);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.self-card .self-actions .ghost-btn:hover {
+  background: rgba(225, 29, 42, 0.55);
+  border-color: rgba(255, 160, 168, 0.8);
+  box-shadow: 0 0 18px rgba(225, 29, 42, 0.55);
+}
+
+/* ---------- 左栏：HUD 刻度边缘 ---------- */
+
+.rail {
+  position: relative;
+}
+
+.rail::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  top: 14px;
+  bottom: 14px;
+  width: 1px;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    180deg,
+    rgba(225, 29, 42, 0.42) 0 5px,
+    rgba(225, 29, 42, 0) 5px 12px
+  );
+  opacity: 0.5;
+}
+
+.rail-item.active::before {
+  content: '';
+  position: absolute;
+  left: -10px;
+  top: 15px;
+  bottom: 15px;
+  width: 3px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff2d3f, #a80c17);
+  transform: skewY(-12deg);
+  box-shadow: 0 0 10px rgba(225, 29, 42, 0.65);
+}
+
+/* ---------- 绑定面板：水印徽记 + 二维码刻度尺 ---------- */
+
+.qr-hero-top,
+.qr-link,
+.qr-hero-foot {
+  z-index: 1;
+}
+
+.qr-frame-wrap {
+  position: relative;
+  flex-shrink: 0;
+  padding: 9px 0 40px;
+}
+
+/* 二维码上下的刻度尺：像仪表盘的测量条 */
+.qr-scale {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  height: 5px;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(225, 29, 42, 0.75) 0 1px,
+    rgba(225, 29, 42, 0) 1px 8px
+  );
+}
+
+.qr-scale.top {
+  top: 0;
+}
+
+.qr-scale.bottom {
+  bottom: 40px;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(225, 29, 42, 0.45) 0 1px,
+    rgba(225, 29, 42, 0) 1px 8px
+  );
+}
+
+/* 二维码下方的「千机伞印章」 */
+.qr-target {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  pointer-events: none;
+}
+
+.qr-target .glory-emblem {
+  filter: none;
+  opacity: 0.85;
+}
+
+.qr-target span {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 8.5px;
+  letter-spacing: 0.32em;
+  color: rgba(225, 29, 42, 0.62);
+}
+
+/* ---------- 能量条：加刻度，变成「能量槽」 ---------- */
+
+.t-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(26, 13, 15, 0.24) 0 1px,
+    rgba(26, 13, 15, 0) 1px 6px
+  );
+}
+
+/* ---------- 完成冲击：再加一圈反方向伞骨 ---------- */
+
+.done-burst::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 760px;
+  height: 760px;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 50%,
+    rgba(255, 90, 99, 0.16) 0deg 0.55deg,
+    rgba(255, 90, 99, 0) 0.55deg 6deg
+  );
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.1) 12%, #000 46%, transparent 72%);
+  mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.1) 12%, #000 46%, transparent 72%);
+  animation: burstCounter 1.6s ease-out forwards;
+}
+
+@keyframes burstCounter {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg) scale(0.55);
+    opacity: 0;
+  }
+  22% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(-22deg) scale(1.1);
+    opacity: 0;
+  }
+}
+
+.done-burst b {
+  text-shadow:
+    0 7px 0 #e11d2a,
+    0 0 42px rgba(225, 29, 42, 0.75),
+    0 0 90px rgba(255, 40, 60, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glory-emblem .ge-ring,
+  .glory-emblem .ge-ticks,
+  .glory-scan::after,
+  .self-live i,
+  .done-burst::before {
+    animation: none;
+  }
+  .glory-scan::after {
+    opacity: 0;
+  }
+}
+
+/* ---------- 用户自选的主题图（可选）---------- */
+
+/* 垫在本机卡最底层：右侧渐显，红调压色，保证白字依然清楚 */
+.self-photo {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-size: cover;
+  background-position: center 28%;
+  opacity: 0.58;
+  filter: saturate(0.8) contrast(1.1);
+  mix-blend-mode: luminosity;
+  -webkit-mask-image: linear-gradient(96deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, 0.22) 58%, #000 88%);
+  mask-image: linear-gradient(96deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, 0.22) 58%, #000 88%);
+  z-index: 0;
+}
+
+/* 有主题图时把伞骨与光晕让一让，别糊成一片 */
+.glory-panel:has(.self-photo) .glory-fan {
+  opacity: 0.55;
+}

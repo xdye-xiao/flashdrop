@@ -172,6 +172,37 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
             <option value={51200}>50 MB/s</option>
           </select>
         </div>
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">本机卡片主题图</div>
+            <div className="field-hint">
+              挑一张自己的图（海报、角色图、照片都行）垫在「附近设备」顶部那块黑红面板里。
+              图片只压到 1280 宽存在本机，不会上传。
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button
+              className="mini-btn"
+              onClick={async () => {
+                const url = await window.flashdrop.pickThemePhoto()
+                if (url) onUpdate({})
+              }}
+            >
+              {settings.themePhotoPath ? '换一张' : '选图'}
+            </button>
+            {settings.themePhotoPath && (
+              <button
+                className="mini-btn"
+                onClick={async () => {
+                  await window.flashdrop.clearThemePhoto()
+                  onUpdate({})
+                }}
+              >
+                用内置
+              </button>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="settings-card">
@@ -199,7 +230,7 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
       <div className="settings-card">
         <div className="field">
           <div className="field-main">
-            <div className="field-label">闪传 FlashDrop 1.6.0</div>
+            <div className="field-label">闪传 FlashDrop 1.7.0</div>
             <div className="field-hint">
               Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传 ｜ 设备绑定 ｜ 目录传输 ｜ 秒传 ｜ 端到端加密 ｜ 能量条
             </div>

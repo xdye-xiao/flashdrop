@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import type { AppState, Peer } from '../shared/types'
+import { GloryEmblem } from './GloryEmblem'
 import { IconBolt, IconDevices, IconFolder, IconPhone, IconPlus, IconSend, IconUpload } from './icons'
 
 interface Props {
@@ -14,6 +15,25 @@ interface Props {
 
 export function DevicesView({ state, onOpenQr, onPickFiles, onPickFolder, onSendTo, onShareToPhone, dragging }: Props) {
   const [hoverPeer, setHoverPeer] = useState<string | null>(null)
+  const [themeImg, setThemeImg] = useState('')
+
+  // 主题图不进 state 快照（快照每个分片都会推送），单独取一次放本地
+  useEffect(() => {
+    let alive = true
+    if (!state.settings.themePhotoPath) {
+      setThemeImg('')
+      return
+    }
+    window.flashdrop
+      .themeImage()
+      .then((url) => {
+        if (alive) setThemeImg(url || '')
+      })
+      .catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [state.settings.themePhotoPath])
 
   const handleDrop = (event: React.DragEvent, peer: Peer) => {
     event.preventDefault()
@@ -41,32 +61,45 @@ export function DevicesView({ state, onOpenQr, onPickFiles, onPickFolder, onSend
         </div>
       </div>
 
-      <div className="self-card">
+      <div className="self-card glory-panel">
+        {/* 用户自选的主题图（可选），垫在最底层，用红调压住 */}
+        {themeImg && (
+          <span className="self-photo" style={{ backgroundImage: `url("${themeImg}")` }} aria-hidden="true" />
+        )}
+        {/* 伞骨放射 + 速度线 + 网点 + 斜切 + CRT 扫描线，全 CSS/SVG 生成 */}
+        <span className="glory-fan" aria-hidden="true" />
         <span className="manga-speed" aria-hidden="true" />
         <span className="manga-dots" aria-hidden="true" />
         <span className="manga-slash" aria-hidden="true" />
         <span className="manga-blade" aria-hidden="true" />
+        <span className="glory-scan" aria-hidden="true" />
+        <i className="glory-corner tl" aria-hidden="true" />
+        <i className="glory-corner tr" aria-hidden="true" />
+        <i className="glory-corner bl" aria-hidden="true" />
+        <i className="glory-corner br" aria-hidden="true" />
+
         <div className="self-main">
-          <div className="self-tag">My Device · 本机</div>
+          <div className="self-tag">GLORY TERMINAL · 本机终端</div>
           <div className="self-name">{state.settings.deviceName}</div>
           <span className="self-underline" aria-hidden="true" />
           <div className="self-meta">
             <span>{state.self.ip}</span>
             <span>端口 {state.self.port}</span>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: '50%',
-                  background: '#8dffc2',
-                  display: 'inline-block',
-                }}
-              />
+            <span className="self-live">
+              <i />
               正在接收
             </span>
           </div>
+          <div className="self-strip" aria-hidden="true">
+            CH-01 <b>//</b> DIRECT LINK <b>//</b> AES-256-GCM <b>//</b> NO CLOUD
+          </div>
         </div>
+
+        <div className="self-emblem">
+          <GloryEmblem size={116} />
+          <b>千机 · 十二态</b>
+        </div>
+
         <div className="self-actions">
           <button className="ghost-btn" onClick={onOpenQr}>
             <IconPhone size={15} /> 手机扫码

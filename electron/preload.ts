@@ -34,6 +34,11 @@ const api = {
     ipcRenderer.invoke('settings:update', patch),
   pickDownloadDir: (): Promise<string | null> => ipcRenderer.invoke('settings:pickDir'),
 
+  /** 自定义主题图：挑图 / 取图（data URL）/ 清除 */
+  pickThemePhoto: (): Promise<string | null> => ipcRenderer.invoke('theme:pick'),
+  themeImage: (): Promise<string> => ipcRenderer.invoke('theme:image'),
+  clearThemePhoto: (): Promise<string> => ipcRenderer.invoke('theme:clear'),
+
   shareToPhone: (paths: string[]) => ipcRenderer.invoke('share:toPhone', paths),
   removeShare: (id: string): Promise<void> => ipcRenderer.invoke('share:remove', id),
 

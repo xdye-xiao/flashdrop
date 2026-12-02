@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { AppState } from '../shared/types'
 import { formatSize } from '../lib/format'
+import { GloryEmblem } from './GloryEmblem'
 import { IconBolt, IconCopy, IconLock, IconMonitor, IconPhone, IconRefresh, IconShield } from './icons'
 
 interface Props {
@@ -97,13 +98,21 @@ export function QrPanel({ state, onClose, onCopy, onRemoveShare, onRefreshPair, 
           </div>
 
           <div className="qr-top">
-            <div className="qr-frame hud">
-              <span className="hud-corner tl" aria-hidden="true" />
-              <span className="hud-corner tr" aria-hidden="true" />
-              <span className="hud-corner bl" aria-hidden="true" />
-              <span className="hud-corner br" aria-hidden="true" />
-              <span className="qr-scanband" aria-hidden="true" />
-              {state.qr ? <img src={state.qr} alt="手机访问二维码" /> : <div style={{ height: 176 }} />}
+            <div className="qr-frame-wrap">
+              <div className="qr-frame hud">
+                <span className="hud-corner tl" aria-hidden="true" />
+                <span className="hud-corner tr" aria-hidden="true" />
+                <span className="hud-corner bl" aria-hidden="true" />
+                <span className="hud-corner br" aria-hidden="true" />
+                <span className="qr-scanband" aria-hidden="true" />
+                {state.qr ? <img src={state.qr} alt="手机访问二维码" /> : <div style={{ height: 176 }} />}
+              </div>
+              <div className="qr-scale top" aria-hidden="true" />
+              <div className="qr-scale bottom" aria-hidden="true" />
+              <div className="qr-target">
+                <GloryEmblem size={30} />
+                <span>SCAN · TO · LINK</span>
+              </div>
             </div>
 
             <div className="qr-side">

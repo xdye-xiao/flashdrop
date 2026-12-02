@@ -95,6 +95,8 @@ export interface Settings {
   shellMenu: boolean
   /** 电脑之间是否启用端到端加密（X25519 + AES-256-GCM） */
   encryptPeer: boolean
+  /** 自定义主题图：用户自己挑的一张图（已压到 1280 宽存进 userData），空表示用内置伞骨面板 */
+  themePhotoPath: string
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */

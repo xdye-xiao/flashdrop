@@ -48,6 +48,8 @@ let activePairRequest: PairRequest | null = null
 
 let mobileUrl = ''
 let qrDataUrl = ''
+/** 自定义主题图的 data URL 缓存（读一次就够，别每次渲染都读盘） */
+let themeCache = ''
 
 /* ------------------------------ 窗口 ------------------------------ */
 
@@ -633,6 +635,53 @@ function setupIpc() {
       properties: ['openDirectory', 'createDirectory'],
     })
     return result.canceled ? null : result.filePaths[0]
+  })
+
+  /* ------------------------- 自定义主题图 -------------------------
+     用户在设置里挑一张自己的图（比如喜欢的角色海报），压到 1280 宽存成 jpg，
+     再以 data URL 交给渲染层。图不进 state 快照——那玩意每传一个分片就推一次，
+     塞进几百 KB 的 base64 会把 IPC 拖垮。
+     这里不做任何内置素材分发，用哪张图由用户自己决定。 */
+  ipcMain.handle('theme:pick', async () => {
+    if (!win) return null
+    const result = await dialog.showOpenDialog(win, {
+      title: '选一张图作为本机卡片的主题图',
+      properties: ['openFile'],
+      filters: [{ name: '图片', extensions: ['jpg', 'jpeg', 'png', 'webp', 'bmp'] }],
+    })
+    if (result.canceled || !result.filePaths.length) return null
+    const img = nativeImage.createFromPath(result.filePaths[0])
+    if (img.isEmpty()) return null
+    const resized = img.getSize().width > 1280 ? img.resize({ width: 1280, quality: 'good' }) : img
+    const file = path.join(app.getPath('userData'), 'theme.jpg')
+    fs.writeFileSync(file, resized.toJPEG(84))
+    store.update({ themePhotoPath: file })
+    themeCache = `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`
+    pushState()
+    return themeCache
+  })
+
+  ipcMain.handle('theme:image', () => {
+    if (themeCache) return themeCache
+    const file = store.settings.themePhotoPath
+    if (!file || !fs.existsSync(file)) return ''
+    themeCache = `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`
+    return themeCache
+  })
+
+  ipcMain.handle('theme:clear', () => {
+    const file = store.settings.themePhotoPath
+    if (file && fs.existsSync(file)) {
+      try {
+        fs.rmSync(file, { force: true })
+      } catch {
+        /* 删不掉就算了，配置清掉即可 */
+      }
+    }
+    themeCache = ''
+    store.update({ themePhotoPath: '' })
+    pushState()
+    return ''
   })
 
   ipcMain.handle('share:toPhone', (_e, paths: string[]) => {

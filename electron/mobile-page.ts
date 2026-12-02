@@ -43,7 +43,7 @@ export function mobilePage(): string {
     background:
       radial-gradient(120% 140% at 86% 118%, rgba(225, 29, 42, .55) 0%, rgba(120, 10, 18, .22) 40%, rgba(18, 12, 13, 0) 68%),
       linear-gradient(150deg, #1a1012 0%, #241013 55%, #2b0d10 100%);
-    color: #fff; padding: 26px 20px 48px; border-radius: 0 0 26px 26px;
+    color: #fff; padding: 26px 20px 62px; border-radius: 0 0 26px 26px;
   }
   /* 集中线：漫画的"发力"感 */
   .hero::before {
@@ -57,12 +57,37 @@ export function mobilePage(): string {
     background: radial-gradient(circle, rgba(255, 70, 70, .5), rgba(255, 70, 70, 0) 70%);
     border-radius: 50%;
   }
+  /* 伞骨放射：十二等分，对应千机伞的十二形态 */
+  .hero-fan {
+    position: absolute; right: -18%; top: -50%; width: 78%; height: 190%;
+    pointer-events: none;
+    background: repeating-conic-gradient(from 196deg at 100% 4%,
+      rgba(255, 90, 99, .22) 0deg .6deg, rgba(255, 90, 99, 0) .6deg 7.2deg);
+    -webkit-mask-image: radial-gradient(circle at 100% 4%, #000 0%, rgba(0,0,0,.3) 50%, transparent 74%);
+    mask-image: radial-gradient(circle at 100% 4%, #000 0%, rgba(0,0,0,.3) 50%, transparent 74%);
+  }
+  /* CRT 扫描线 */
+  .hero-scan {
+    position: absolute; inset: 0; pointer-events: none;
+    background: repeating-linear-gradient(180deg, rgba(255,255,255,.05) 0 1px, rgba(255,255,255,0) 1px 3px);
+    opacity: .6;
+  }
   .hero h1 {
     position: relative; margin: 0; font-size: 21px; font-weight: 800;
     font-style: italic; letter-spacing: .4px;
     text-shadow: 0 2px 16px rgba(225, 29, 42, .6);
   }
   .hero p { position: relative; margin: 7px 0 0; font-size: 12.5px; color: rgba(255, 214, 216, .78); }
+  /* 标题下的签名条：一伞千机 */
+  .hero-sign {
+    position: relative; display: flex; align-items: center; gap: 7px; margin-top: 9px;
+    font-size: 9.5px; letter-spacing: .3em; color: rgba(255, 150, 156, .62);
+    font-family: ui-monospace, Menlo, Consolas, monospace; text-transform: uppercase;
+  }
+  .hero-sign::before {
+    content: ""; width: 16px; height: 2px; background: linear-gradient(90deg, #ff2d3f, rgba(255,45,63,0));
+    transform: skewX(-24deg);
+  }
   .badge {
     position: relative; display: inline-flex; align-items: center; gap: 6px; margin-top: 11px;
     background: rgba(225, 29, 42, .2); border: 1px solid rgba(255, 130, 140, .34);
@@ -71,9 +96,16 @@ export function mobilePage(): string {
   .badge i { width: 6px; height: 6px; border-radius: 50%; background: #4ade80; display: inline-block; }
   .wrap { padding: 0 14px; margin-top: -30px; position: relative; z-index: 1; }
   .card {
+    position: relative;
     background: var(--card); border: 1px solid var(--line);
     border-radius: 16px; padding: 16px; margin-bottom: 12px;
     box-shadow: 0 10px 24px rgba(0, 0, 0, .35);
+  }
+  /* 卡片上沿一道 HUD 刻度线 */
+  .card::after {
+    content: ""; position: absolute; left: 14px; right: 14px; top: -1px; height: 2px;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(90deg, rgba(255, 90, 99, .5) 0 1px, rgba(255, 90, 99, 0) 1px 7px);
   }
   .card h2 {
     margin: 0 0 12px; font-size: 13.5px; font-weight: 700; color: #f0dfe0;
@@ -197,8 +229,11 @@ export function mobilePage(): string {
 <!-- ======================= 配对屏 ======================= -->
 <div id="screenPair">
   <div class="hero">
+    <span class="hero-fan"></span>
+    <span class="hero-scan"></span>
     <h1 id="pairTitle">连接到电脑</h1>
     <p>首次连接需要电脑端确认一次，之后就自动记住了</p>
+    <div class="hero-sign">一伞千机 · 十二形态</div>
   </div>
   <div class="wrap">
     <div id="pairWxTip" class="warn" style="display:none">
@@ -219,9 +254,12 @@ export function mobilePage(): string {
 <!-- ======================= 主屏 ======================= -->
 <div id="screenMain">
   <div class="hero">
+    <span class="hero-fan"></span>
+    <span class="hero-scan"></span>
     <h1 id="devName">闪传</h1>
     <p>手机 ↔ 电脑 · 同一网络内直传，不经过服务器</p>
     <span class="badge"><i></i><span id="boundAs">已绑定</span></span>
+    <div class="hero-sign">千机伞 · 直连通道</div>
   </div>
 
   <div class="wrap">

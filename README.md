@@ -10,8 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.8.0** | `FlashDrop-Setup-1.8.0.exe` · 117 MB | 远程访问（Tailscale）：设置里填 100.x / MagicDNS 地址即可跨城传；自动检测 Tailscale 状态 |
-| v1.7.0 | `FlashDrop-Setup-1.7.0.exe` · 117 MB | 君莫笑 / 千机伞主题：伞骨徽记、荣耀 HUD、CRT 扫描线；可换自己的主题图 |
+| **v1.8.0** | [FlashDrop-Setup-1.8.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.8.0/FlashDrop-Setup-1.8.0.exe) · 117 MB | 远程访问（Tailscale）：设置里填 100.x / MagicDNS 地址即可跨城传；自动检测 Tailscale 状态 |
+| v1.7.0 | [FlashDrop-Setup-1.7.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.7.0/FlashDrop-Setup-1.7.0.exe) · 117 MB | 君莫笑 / 千机伞主题：伞骨徽记、荣耀 HUD、CRT 扫描线；可换自己的主题图 |
 | v1.6.0 | [FlashDrop-Setup-1.6.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.6.0/FlashDrop-Setup-1.6.0.exe) · 117 MB | 传输能量条 + DONE!! 冲击；手机端黑红主题；修复限速失效 |
 | v1.5.0 | [FlashDrop-Setup-1.5.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.5.0/FlashDrop-Setup-1.5.0.exe) | 热血漫画主题：墨黑 + 血红、速度线、网点、斜切 |
 | v1.4.0 | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) | 绑定面板链路可视化、二维码 HUD 边框 |

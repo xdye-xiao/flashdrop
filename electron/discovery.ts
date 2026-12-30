@@ -1,7 +1,8 @@
 import dgram from 'node:dgram'
+import fs from 'node:fs'
 import os from 'node:os'
 import { EventEmitter } from 'node:events'
-import type { Peer, Platform } from '../src/shared/types'
+import type { Peer, Platform, TailscaleProbe } from '../src/shared/types'
 
 /**
  * 局域网自动发现。
@@ -184,6 +185,74 @@ function broadcastAddresses(): string[] {
   return [...new Set(result)]
 }
 
+/** 是否落在 Tailscale 的 100.64.0.0/10 网段 */
+export function isTailscaleIp(ip: string): boolean {
+  if (!ip.startsWith('100.')) return false
+  const second = Number(ip.split('.')[1])
+  return Number.isInteger(second) && second >= 64 && second <= 127
+}
+
+/** 本机当前拿到的 Tailscale IPv4，没有就返回空串 */
+export function tailscaleAddress(): string {
+  for (const list of Object.values(os.networkInterfaces())) {
+    for (const net of list || []) {
+      if (net.family !== 'IPv4' || net.internal) continue
+      if (isTailscaleIp(net.address)) return net.address
+    }
+  }
+  return ''
+}
+
+const TAILSCALE_BINARIES = [
+  'C:\\Program Files\\Tailscale\\tailscale.exe',
+  'C:\\Program Files (x86)\\Tailscale\\tailscale.exe',
+  '/Applications/Tailscale.app/Contents/MacOS/Tailscale',
+  '/usr/bin/tailscale',
+  '/usr/local/bin/tailscale',
+]
+
+/**
+ * 探测本机 Tailscale 状态。
+ * 只看两件事——网卡上有没有 100.x 地址、默认安装路径在不在，不执行任何 shell 命令，
+ * 避免被安全软件拦掉 execFile 时同步抛异常（注册表右键菜单踩过这个坑）。
+ */
+export function detectTailscale(): TailscaleProbe {
+  const ip = tailscaleAddress()
+  if (ip) return { installed: true, active: true, ip }
+  let installed = false
+  try {
+    installed = TAILSCALE_BINARIES.some((p) => fs.existsSync(p))
+  } catch {
+    installed = false
+  }
+  return { installed, active: false, ip: '' }
+}
+
+/**
+ * 把用户填的远程地址整理成二维码能用的 URL。
+ *  - 省略协议时补 http://
+ *  - http 省略端口时补本机服务端口；https 省略端口时保留 443，不擅自加端口
+ *  - 丢掉查询串与锚点，末尾统一带 /
+ * 非法输入返回空串（调用方会退回局域网地址）。
+ */
+export function normalizeRemoteUrl(input: string, port: number): string {
+  const raw = input.trim()
+  if (!raw) return ''
+  const withProto = /^https?:\/\//i.test(raw) ? raw : `http://${raw}`
+  try {
+    const u = new URL(withProto)
+    if (!u.hostname) return ''
+    if (!u.port && u.protocol === 'http:' && port) u.port = String(port)
+    u.search = ''
+    u.hash = ''
+    if (!u.pathname || u.pathname === '/') u.pathname = '/'
+    const out = u.toString()
+    return out.endsWith('/') ? out : `${out}/`
+  } catch {
+    return ''
+  }
+}
+
 /** 取一个最像局域网地址的本机 IP（给二维码用） */
 export function primaryAddress(): string {
   const candidates: string[] = []
@@ -195,6 +264,8 @@ export function primaryAddress(): string {
     }
   }
   const score = (ip: string) => {
+    // Tailscale 在跑时优先用它：这是跨城唯一可达的地址
+    if (isTailscaleIp(ip)) return -1
     if (ip.startsWith('192.168.')) return 0
     if (ip.startsWith('10.')) return 1
     if (/^172\.(1[6-9]|2\d|3[01])\./.test(ip)) return 2

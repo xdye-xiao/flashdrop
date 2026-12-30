@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import type { Settings } from '../shared/types'
+import type { Settings, TailscaleProbe } from '../shared/types'
 import { IconCopy, IconFolder } from './icons'
 
 interface Props {
   settings: Settings
   port: number
+  mobileUrl: string
   onUpdate: (patch: Partial<Settings>) => void
   onPickDir: () => void
   onCopy: (text: string) => void
@@ -23,12 +24,37 @@ function Switch({ on, onChange }: { on: boolean; onChange: (next: boolean) => vo
   )
 }
 
-export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Props) {
+export function SettingsView({ settings, port, mobileUrl, onUpdate, onPickDir, onCopy }: Props) {
   const [name, setName] = useState(settings.deviceName)
+  const [remote, setRemote] = useState(settings.remoteUrl)
+  const [probe, setProbe] = useState<TailscaleProbe | null>(null)
 
   useEffect(() => {
     setName(settings.deviceName)
   }, [settings.deviceName])
+
+  useEffect(() => {
+    setRemote(settings.remoteUrl)
+  }, [settings.remoteUrl])
+
+  const refreshProbe = () => {
+    window.flashdrop
+      .probeTailscale()
+      .then(setProbe)
+      .catch(() => setProbe(null))
+  }
+
+  useEffect(() => {
+    refreshProbe()
+  }, [])
+
+  const commitRemote = () => {
+    const next = remote.trim()
+    if (next === settings.remoteUrl) return
+    onUpdate({ remoteUrl: next })
+  }
+
+  const effectiveUrl = (mobileUrl || '').split('?')[0]
 
   const commitName = () => {
     const next = name.trim()
@@ -208,6 +234,91 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
       <div className="settings-card">
         <div className="field">
           <div className="field-main">
+            <div className="field-label">远程访问 · Tailscale</div>
+            <div className="field-hint">
+              想隔着城市传文件就靠它。电脑和手机各装一个 Tailscale 并登录同一账号，这里填电脑的
+              Tailscale 地址，二维码和手机链接就会改用它。留空则仍然用局域网地址，只有同一 WiFi 下能连。
+            </div>
+          </div>
+          <span className={`ts-badge${probe?.active ? ' on' : probe?.installed ? ' warn' : ''}`}>
+            {probe === null
+              ? '检测中…'
+              : probe.active
+                ? `已连接 · ${probe.ip}`
+                : probe.installed
+                  ? '已安装 · 未启用'
+                  : '未检测到'}
+          </span>
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">远程地址</div>
+            <div className="field-hint">
+              可以填 <b>100.x.y.z</b>、<b>机器名.tailnet.ts.net</b> 或自己的域名，协议可省略。
+              当前二维码实际指向：
+              <span className="ts-effective">{effectiveUrl || '—'}</span>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0, alignItems: 'center' }}>
+            <input
+              className="input"
+              style={{ width: 200 }}
+              placeholder="留空 = 局域网地址"
+              value={remote}
+              onChange={(e) => setRemote(e.target.value)}
+              onBlur={commitRemote}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') (e.target as HTMLInputElement).blur()
+              }}
+            />
+            {probe?.active && (
+              <button
+                className="mini-btn"
+                onClick={() => {
+                  const v = `http://${probe.ip}:${port}`
+                  setRemote(v)
+                  onUpdate({ remoteUrl: v })
+                }}
+              >
+                填入本机
+              </button>
+            )}
+            {settings.remoteUrl && (
+              <button
+                className="mini-btn"
+                onClick={() => {
+                  setRemote('')
+                  onUpdate({ remoteUrl: '' })
+                }}
+              >
+                清空
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="field">
+          <div className="field-main">
+            <div className="field-label">手机端也要装 Tailscale</div>
+            <div className="field-hint">
+              这个地址是私有网络里的地址，手机没登录同一个账号就打不开。手机装好后打开一次、确认已连接，再扫电脑上的二维码。
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexShrink: 0 }}>
+            <button className="mini-btn" onClick={() => window.flashdrop.openTailscaleDownload()}>
+              下载 Tailscale
+            </button>
+            <button className="mini-btn" onClick={refreshProbe}>
+              重新检测
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="settings-card">
+        <div className="field">
+          <div className="field-main">
             <div className="field-label">服务端口</div>
             <div className="field-hint">
               手机通过 http://本机IP:{port} 访问。若被占用会自动顺延，首次运行请在 Windows
@@ -230,7 +341,7 @@ export function SettingsView({ settings, port, onUpdate, onPickDir, onCopy }: Pr
       <div className="settings-card">
         <div className="field">
           <div className="field-main">
-            <div className="field-label">闪传 FlashDrop 1.7.0</div>
+            <div className="field-label">闪传 FlashDrop 1.8.0</div>
             <div className="field-hint">
               Electron + React + TypeScript ｜ UDP 自动发现 ｜ HTTP 点对点直传 ｜ 断点续传 ｜ 设备绑定 ｜ 目录传输 ｜ 秒传 ｜ 端到端加密 ｜ 能量条
             </div>

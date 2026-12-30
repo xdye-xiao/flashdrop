@@ -10,7 +10,8 @@
 
 | 版本 | 安装包 | 说明 |
 |---|---|---|
-| **v1.7.0** | `FlashDrop-Setup-1.7.0.exe` · 117 MB | 君莫笑 / 千机伞主题：伞骨徽记、荣耀 HUD、CRT 扫描线；可换自己的主题图 |
+| **v1.8.0** | `FlashDrop-Setup-1.8.0.exe` · 117 MB | 远程访问（Tailscale）：设置里填 100.x / MagicDNS 地址即可跨城传；自动检测 Tailscale 状态 |
+| v1.7.0 | `FlashDrop-Setup-1.7.0.exe` · 117 MB | 君莫笑 / 千机伞主题：伞骨徽记、荣耀 HUD、CRT 扫描线；可换自己的主题图 |
 | v1.6.0 | [FlashDrop-Setup-1.6.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.6.0/FlashDrop-Setup-1.6.0.exe) · 117 MB | 传输能量条 + DONE!! 冲击；手机端黑红主题；修复限速失效 |
 | v1.5.0 | [FlashDrop-Setup-1.5.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.5.0/FlashDrop-Setup-1.5.0.exe) | 热血漫画主题：墨黑 + 血红、速度线、网点、斜切 |
 | v1.4.0 | [FlashDrop-Setup-1.4.0.exe](https://github.com/xdye-xiao/flashdrop/releases/download/v1.4.0/FlashDrop-Setup-1.4.0.exe) | 绑定面板链路可视化、二维码 HUD 边框 |
@@ -62,6 +63,14 @@
 - **把入口存进微信**：二维码面板上有「复制链接，存在微信里」，把 `http://电脑IP:端口/` 粘到微信「文件传输助手」发给自己，之后在手机上点这条消息就能传文件，不用再扫码
 - **微信内置浏览器可用**：检测到 `MicroMessenger` 时配对屏和主屏都会提示「大文件建议在浏览器中打开」，并给出可长按复制的地址；小文件在微信里直接传也没问题
 - **不需要微信**：二维码是普通网址码，用系统相机 / 任何扫码器扫即可；用微信扫虽然也能打开，但会被塞进微信内置浏览器，大文件容易失败，页面检测到会提示「在浏览器中打开」
+
+### 远程访问（v1.8，Tailscale）
+- 默认仍然只在局域网可用；想**隔着城市**传文件时，电脑和手机各装一个 Tailscale 并登录同一账号
+- 设置页新增「远程访问 · Tailscale」卡片：检测本机是否装了 Tailscale / 是否已启用（网卡上有没有 `100.x` 地址），显示为「未检测到 / 已安装 · 未启用 / 已连接 · 100.x」
+- 「填入口」：已启用时一点即可把 `http://100.x.y.z:端口` 记进远程地址；也可以手填 MagicDNS 名（`机器名.tailnet.ts.net`）或自己的域名，协议可省略
+- 远程地址生效后，二维码与手机端链接都改用它；留空或填错时自动退回局域网地址（不会把二维码弄坏）
+- 点「下载 Tailscale」直接打开官方下载页，点「重新检测」刷新状态——不需要自己敲命令
+- 本机装了 Tailscale 并启用时，`primaryAddress()` 选地址也会把 `100.64.0.0/10` 排在最前（跨城唯一可达的地址）
 
 ### 微信文件（把微信已经收到的文件原样搬到手机）
 - 单独一页列出微信 PC 端**已经下载到本机**的文件消息原件，勾选后一键进手机分享区
@@ -348,6 +357,18 @@ Windows 11 把第三方菜单收进了「显示更多选项」（Shift+F10）：
 - 真正的图片由 `theme:image` 单独取一次，渲染层存在组件本地 state 里，路径不变就不再取
 
 主进程侧还留了一份 `themeCache`，图片读一次就缓存住，避免每次切页都去读盘。
+
+### 15. 远程访问为什么单开一个字段，而不是「有 Tailscale 就自动用」
+自动判断看着聪明，实际会踩坑：电脑装了并启用了 Tailscale，手机不一定装了——二维码一旦悄悄指向 `100.x`，对方在同一 WiFi 下反而扫不开。所以 `settings.remoteUrl` 必须由用户显式填（或者点「填入本机」），留空就老老实实用局域网地址。
+
+实现上有三个点：
+- **识别 100.x**：`isTailscaleIp()` 看第二段是否在 64–127（`100.64.0.0/10` 是 CGNAT 段，Tailscale 就在这里发地址），不只看 `100.` 开头，避免把 `100.1.2.3` 这种公网地址误判
+- **探测不调子进程**：`detectTailscale()` 只做两件事——`os.networkInterfaces()` 找 100.x 地址、`fs.existsSync` 查默认安装路径（`C:\Program Files\Tailscale\tailscale.exe` 等）。右键菜单那次教训：`execFile` 被安全软件拦截时是**同步抛异常**，Promise 来不及 reject，所以干脆不执行任何外部命令
+- **地址归一化**：`normalizeRemoteUrl()` 把用户随手输入整理成合法 URL——省略协议补 `http://`，http 省略端口补本机服务端口，https 省略端口保留 443（给以后的 Funnel / 反代留余地），丢掉查询串与锚点，末尾统一带 `/`；解析失败返回空串，`computeMobileUrl()` 自动回退到局域网地址，二维码不会因此变空
+
+改 `remoteUrl` 时 `settings:update` 会重新调用 `computeMobileUrl()` 生成新二维码；配对令牌拼接改成 `base.includes('?') ? '&' : '?'`，防止 base 里本身带查询串时拼出两个 `?`。
+
+**已知边界**：Tailscale 隧道里跑的是明文 HTTP——WireGuard 已经把整条链路加密了，所以不额外配 HTTPS；但也因为不是安全上下文，手机端 `crypto.subtle` 依然不可用，手机 AES-GCM 加密还是开不了（见第 10 节）。
 
 ## 五、运行方式
 

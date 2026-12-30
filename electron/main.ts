@@ -16,7 +16,7 @@ import {
 import QRCode from 'qrcode'
 import { Store } from './store'
 import { History } from './history'
-import { Discovery, primaryAddress } from './discovery'
+import { Discovery, primaryAddress, detectTailscale, normalizeRemoteUrl } from './discovery'
 import { LanServer, type SharedFile } from './server'
 import { Transfers, retrySend, sendFiles, setSpeedLimit, newId } from './transfer'
 import { scanWechat } from './wechat'
@@ -356,10 +356,12 @@ function askIncoming(request: IncomingRequest): Promise<boolean> {
 /* ---------------------------- 服务启动 ---------------------------- */
 
 function computeMobileUrl() {
+  // 填了远程地址（Tailscale / 自定义域名）就优先用它，否则退回局域网地址
+  const remote = normalizeRemoteUrl(store.settings.remoteUrl, server.port)
   const ip = primaryAddress()
-  const base = `http://${ip}:${server.port}/`
+  const base = remote || `http://${ip}:${server.port}/`
   // 二维码带上一次性配对令牌，手机扫到就直接走绑定流程，不用手输
-  mobileUrl = pairSession.token ? `${base}?t=${pairSession.token}` : base
+  mobileUrl = pairSession.token ? `${base}${base.includes('?') ? '&' : '?'}t=${pairSession.token}` : base
   QRCode.toDataURL(mobileUrl, {
     margin: 1,
     width: 360,
@@ -611,6 +613,7 @@ function setupIpc() {
       store.update({ port: server.port })
       computeMobileUrl()
     }
+    if (next.remoteUrl !== before.remoteUrl) computeMobileUrl()
     if (next.downloadDir !== before.downloadDir) store.ensureDownloadDir()
     if (next.shellMenu !== before.shellMenu) {
       if (next.shellMenu) {
@@ -635,6 +638,12 @@ function setupIpc() {
       properties: ['openDirectory', 'createDirectory'],
     })
     return result.canceled ? null : result.filePaths[0]
+  })
+
+  /* --------------------- 远程访问（Tailscale） --------------------- */
+  ipcMain.handle('tailscale:probe', () => detectTailscale())
+  ipcMain.handle('tailscale:openDownload', () => {
+    shell.openExternal('https://tailscale.com/download').catch(() => {})
   })
 
   /* ------------------------- 自定义主题图 -------------------------

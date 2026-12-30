@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import type { AppState, IncomingRequest, PairedDevice, PairRequest, Peer, Settings } from '../src/shared/types'
+import type { AppState, IncomingRequest, PairedDevice, PairRequest, Peer, Settings, TailscaleProbe } from '../src/shared/types'
 import type { WechatScanResult } from './wechat'
 
 /**
@@ -33,6 +33,10 @@ const api = {
   updateSettings: (patch: Partial<Settings>): Promise<Settings> =>
     ipcRenderer.invoke('settings:update', patch),
   pickDownloadDir: (): Promise<string | null> => ipcRenderer.invoke('settings:pickDir'),
+
+  /** 探测本机 Tailscale（只读网卡与安装路径，不执行子进程） */
+  probeTailscale: (): Promise<TailscaleProbe> => ipcRenderer.invoke('tailscale:probe'),
+  openTailscaleDownload: (): Promise<void> => ipcRenderer.invoke('tailscale:openDownload'),
 
   /** 自定义主题图：挑图 / 取图（data URL）/ 清除 */
   pickThemePhoto: (): Promise<string | null> => ipcRenderer.invoke('theme:pick'),

@@ -44,6 +44,7 @@ export class Store {
         shellMenu: true,
         encryptPeer: true,
         themePhotoPath: '',
+        remoteUrl: '',
       },
       paired: [],
     }

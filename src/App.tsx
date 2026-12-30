@@ -195,7 +195,7 @@ export default function App() {
             <span>设置</span>
           </button>
           <div className="rail-foot">
-            v1.7.0
+            v1.8.0
             <br />
             本机直连
           </div>
@@ -234,6 +234,7 @@ export default function App() {
             <SettingsView
               settings={state.settings}
               port={state.self.port}
+              mobileUrl={state.mobileUrl}
               onUpdate={(patch) => api.updateSettings(patch)}
               onPickDir={async () => {
                 const dir = await api.pickDownloadDir()

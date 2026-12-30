@@ -97,6 +97,21 @@ export interface Settings {
   encryptPeer: boolean
   /** 自定义主题图：用户自己挑的一张图（已压到 1280 宽存进 userData），空表示用内置伞骨面板 */
   themePhotoPath: string
+  /**
+   * 远程访问地址（可选）：填 Tailscale 的 100.x.y.z 或 MagicDNS 名，也可以填自己的域名。
+   * 留空时按局域网地址（192.168.x.x）生成二维码。
+   */
+  remoteUrl: string
+}
+
+/** 本机 Tailscale 探测结果（纯本地检查，不启动任何子进程） */
+export interface TailscaleProbe {
+  /** 是否检测到 Tailscale 客户端 */
+  installed: boolean
+  /** Tailscale 是否已启用并分配到 100.x 地址 */
+  active: boolean
+  /** 本机 Tailscale IPv4，未启用时为空 */
+  ip: string
 }
 
 /** 对方发来的接收请求，需要在界面上让用户确认 */
